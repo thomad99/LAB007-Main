@@ -50,25 +50,30 @@
     .hint { color: var(--muted); font-weight: 500; font-size: 14px; }
     .pre { white-space: pre-wrap; }
     .tabs { display: none; gap: 8px; margin: 14px 0; }
-    .weekbar { display: flex; flex-direction: column; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: 14px 0; }
-    .week-title { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; }
-    .week-title strong { font-size: 1.35rem; }
-    .week-nav { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; }
-    .week-nav .btn { min-height: 40px; min-width: 44px; padding: 8px 12px; }
-    .week-nav .icon-btn { min-width: 48px; padding: 8px; }
-    .week-nav svg { width: 22px; height: 22px; display: block; }
-    .week-nav .btn[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .weekbar { display: flex; align-items: center; margin: 8px 0 6px; }
+    .week-nav { width: 100%; display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .week-nav .btn { min-height: 36px; min-width: 44px; padding: 6px 12px; }
+    .week-nav .icon-btn { min-width: 40px; padding: 6px; }
+    .week-nav svg { width: 20px; height: 20px; display: block; }
+    .week-nav strong { flex: 0 1 auto; min-width: 0; font-size: 0.98rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .week-nav .summary { flex: 0 1 auto; min-width: 0; margin-left: 4px; text-align: left; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .week-nav .icon-btn { margin-left: auto; }
     .week-arrow { min-height: 44px; min-width: 48px; }
-    body.mode-manager .filters { justify-content: center; }
-    .filters { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; }
-    .chip { flex: 0 0 auto; min-height: 40px; border-radius: 999px; border: 1px solid #d6d3d1; background: #fff; padding: 8px 12px; font-weight: 750; }
+    .filter-dock { margin: 0 0 6px; }
+    .filter-bar { width: 100%; min-height: 32px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid #d6d3d1; border-radius: 10px; background: #fff; padding: 4px 10px; font-size: 13px; font-weight: 750; }
+    .filter-bar svg { width: 18px; height: 18px; flex: 0 0 auto; }
+    .filters { display: flex; gap: 6px; overflow-x: auto; padding: 6px 0 2px; }
+    .chip { flex: 0 0 auto; min-height: 32px; border-radius: 999px; border: 1px solid #d6d3d1; background: #fff; padding: 4px 10px; font-size: 13px; font-weight: 750; }
     .chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
-    .gcal { background: #fff; border: 1px solid #dadce0; border-radius: 12px; overflow: auto; max-height: calc(100dvh - 250px); min-height: 220px; }
-    .gcal-head, .gcal-body { display: grid; grid-template-columns: repeat(var(--day-count, 28), var(--day-col, 140px)); width: max-content; }
-    .gcal-head { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid #dadce0; }
-    .gcal-dayhead { position: relative; text-align: center; padding: 6px 2px 6px; }
-    .gcal-dow { display: block; color: #70757a; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-    .gcal-dom { width: 28px; height: 28px; margin: 2px auto 0; border-radius: 50%; display: grid; place-items: center; font-size: 15px; font-weight: 650; }
+    .gcal { --dow-h: 28px; background: #fff; border: 1px solid #dadce0; border-radius: 12px; overflow-x: hidden; overflow-y: auto; max-height: calc(100dvh - 180px); min-height: 220px; }
+    .gcal-dowbar, .gcal-head, .gcal-body { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); width: 100%; }
+    .gcal-dowbar { position: sticky; top: 0; z-index: 6; align-items: center; background: #fff; border-bottom: 1px solid #dadce0; text-align: center; padding: 6px 0 4px; }
+    .gcal-dowbar span { color: #70757a; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+    .gcal-week { border-bottom: 1px solid #e8eaed; }
+    .gcal-head { position: sticky; top: var(--dow-h); z-index: 4; background: #fff; border-bottom: 1px solid #f1f3f4; }
+    .gcal-dayhead { position: relative; text-align: center; padding: 3px 2px 5px; min-width: 0; }
+    .gcal-mon { display: block; height: 12px; color: #70757a; font-size: 10px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
+    .gcal-dom { width: 28px; height: 28px; margin: 1px auto 0; border-radius: 50%; display: grid; place-items: center; font-size: 15px; font-weight: 650; }
     .gcal-dayhead.today .gcal-dow, .gcal-dayhead.today .gcal-dom { color: var(--green); }
     .gcal-dom.today { background: var(--green); color: #fff !important; font-weight: 700; }
     .gcal-plus { position: absolute; top: 2px; right: 1px; width: 16px; height: 16px; border: 1px solid #dadce0; border-radius: 50%; background: #fff; color: var(--green); font-size: 12px; font-weight: 800; line-height: 1; padding: 0; }
@@ -83,8 +88,9 @@
     .gcal.gcal-narrow .gcal-event { height: 72px; font-size: 11px; padding: 4px 3px; }
     .gcal.gcal-narrow .gcal-event span { -webkit-line-clamp: 3; }
     .gcal.gcal-narrow .gcal-event span + span { -webkit-line-clamp: 1; }
-    .gcal.gcal-narrow .gcal-dow { font-size: 10px; letter-spacing: 0; }
+    .gcal.gcal-narrow .gcal-dowbar span { font-size: 10px; letter-spacing: 0; }
     .gcal.gcal-narrow .gcal-dom { width: 24px; height: 24px; font-size: 13px; }
+    .gcal.gcal-narrow .gcal-plus { width: 14px; height: 14px; font-size: 11px; }
     .jobs { display: flex; flex-direction: column; gap: 8px; }
     .job { background: #fff; border: 1px solid var(--line); border-left-width: 6px; border-radius: 16px; overflow: hidden; }
     .job.scheduled { border-left-color: #ea580c; }
@@ -243,8 +249,15 @@
     }
     @media (min-width: 1100px) {
       .wrap { width: min(1280px, calc(100% - 32px)); }
-      .gcal { max-height: calc(100dvh - 210px); }
+      .gcal { max-height: calc(100dvh - 160px); }
     }
+    body.week-screen { height: 100dvh; overflow: hidden; }
+    body.week-screen #shell { height: 100%; display: flex; flex-direction: column; min-height: 0; }
+    body.week-screen .wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; width: min(1280px, 100%); padding-bottom: 8px; }
+    body.week-screen.kiosk .wrap { height: auto; }
+    body.week-screen #toolbar, body.week-screen #tabs, body.week-screen .top { flex: 0 0 auto; }
+    body.week-screen #view.fill { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+    body.week-screen .gcal { flex: 1 1 auto; min-height: 0; max-height: none; height: auto; }
     body.kiosk { height: 100dvh; overflow: hidden; padding-bottom: 0; }
     body.kiosk #shell { height: 100dvh; display: flex; flex-direction: column; }
     body.kiosk .wrap { width: 100%; max-width: none; height: 100%; margin: 0; padding: 8px 10px; display: flex; flex-direction: column; min-height: 0; }
@@ -307,6 +320,6 @@
     </div>
   </div>
   <div id="toast" class="toast" hidden></div>
-  <script src="/js/elite-tasks.js?v=64"></script>
+  <script src="/js/elite-tasks.js?v=67"></script>
 </body>
 </html>

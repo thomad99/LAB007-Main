@@ -13,24 +13,26 @@
   const TIMES = ['10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'];
   const DURATIONS = [60, 90, 120, 150, 180, 240];
 
+  const openedVisit = linkedVisit();
   const state = {
     password: localStorage.getItem(PASS_KEY) || '',
-    weekStart: linkedVisit().date || todayISO(),
-    openedOn: linkedVisit().date,
-    openedAt: linkedVisit().time,
+    weekStart: sundayOf(openedVisit.date || todayISO()),
+    focusDate: openedVisit.date || todayISO(),
+    visibleWeek: '',
+    rangeFrom: '',
+    rangeTo: '',
+    openedOn: openedVisit.date,
+    openedAt: openedVisit.time,
     screen: 'week',
     filter: 'all',
+    filtersOpen: false,
+    allowExtend: false,
+    extending: false,
     propertyQuery: '',
     data: null,
     saving: false,
     staffPicked: false,
     recurrencePicked: false,
-    zoomDays: defaultDays(),
-    calendarMode: 'zoom',
-    fitDays: 0,
-    fitHourPx: 0,
-    fitLocked: false,
-    fitTrimmed: false,
     report: null,
     reportLoading: false,
     reportWeek: sundayOf(todayISO()),
@@ -313,11 +315,17 @@
     }
   }
 
+  function ensureRange() {
+    if (state.rangeFrom && state.rangeTo) return;
+    const anchor = sundayOf(state.focusDate || state.weekStart || todayISO());
+    state.rangeFrom = addDays(anchor, -7 * 16);
+    state.rangeTo = addDays(anchor, 7 * 24 + 6);
+  }
+
   function weekQuery() {
-    const from = addDays(state.weekStart, -14);
-    const to = addDays(state.weekStart, 13);
+    ensureRange();
     const today = todayISO();
-    const params = new URLSearchParams({ from, to, today });
+    const params = new URLSearchParams({ from: state.rangeFrom, to: state.rangeTo, today });
     if (MODE === 'cleaner') {
       params.set('blockFrom', today);
       params.set('blockTo', addDays(today, 120));
@@ -325,16 +333,44 @@
     return params.toString();
   }
 
-  async function loadWeek(options) {
-    const keep = options && options.keepScroll;
+  function scrollAnchor(scroller, el) {
+    return el.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+  }
+
+  function captureCalendarScroll() {
+    if (state.savedScroll !== undefined) return;
     const previous = document.getElementById('gcal');
-    state.savedScroll = keep && previous ? { left: previous.scrollLeft, top: previous.scrollTop } : null;
+    if (!previous) return;
+    const weekId = visibleWeekId(previous);
+    const el = weekId && previous.querySelector(`.gcal-week[data-week="${weekId}"]`);
+    if (!el) return;
+    state.savedScroll = { week: weekId, delta: scrollAnchor(previous, el) };
+  }
+
+  async function loadWeek(options) {
+    const opts = options || {};
     const y = window.scrollY;
     const path = MODE === 'cleaner' ? '/api/elite-tasks/me' : '/api/elite-tasks/week';
     state.data = await api(`${path}?${weekQuery()}`);
+    const previous = document.getElementById('gcal');
+    if (opts.preserveEdge && previous) {
+      const weeks = [...previous.querySelectorAll('.gcal-week')];
+      const marker = opts.preserveEdge === 'end' ? weeks[weeks.length - 1] : weeks[0];
+      state.savedScroll = marker
+        ? { week: marker.dataset.week, delta: scrollAnchor(previous, marker) }
+        : { top: previous.scrollTop };
+    } else if (opts.keepScroll && previous) {
+      const weekId = visibleWeekId(previous);
+      const el = weekId && previous.querySelector(`.gcal-week[data-week="${weekId}"]`);
+      state.savedScroll = el
+        ? { week: weekId, delta: scrollAnchor(previous, el) }
+        : { top: previous.scrollTop };
+    } else if (!opts.keepScroll) {
+      state.savedScroll = null;
+    }
     showShell();
     render();
-    window.scrollTo(0, keep ? y : 0);
+    window.scrollTo(0, opts.keepScroll || opts.preserveEdge ? y : 0);
   }
 
   function jobStaffIds(job) {
@@ -366,6 +402,8 @@
   }
 
   function render() {
+    captureCalendarScroll();
+    document.body.classList.toggle('week-screen', state.screen === 'week');
     const who = document.getElementById('who');
     if (MODE === 'cleaner') {
       const name = state.data && state.data.staff ? state.data.staff.name : 'Cleaner';
@@ -408,184 +446,266 @@
     return job.propertyName || 'Property';
   }
 
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  function shortWeekLabel(start) {
+    const end = addDays(start, 6);
+    const a = dateParts(start);
+    const b = dateParts(end);
+    if (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()) {
+      return `${MONTHS[a.getMonth()]} ${a.getDate()} – ${b.getDate()}`;
+    }
+    return `${MONTHS[a.getMonth()]} ${a.getDate()} – ${MONTHS[b.getMonth()]} ${b.getDate()}`;
+  }
+
+  function weekSummary(start) {
+    const end = addDays(start, 6);
+    const jobs = visibleJobs().filter((job) => job.date >= start && job.date <= end);
+    const waiting = jobs.filter((job) => job.status === 'scheduled').length;
+    const skipped = jobs.filter((job) => job.status === 'completed' && !job.acknowledgedAt).length;
+    if (!jobs.length) return { text: 'No cleans', className: 'summary hint' };
+    if (waiting) return { text: `${waiting} not acknowledged`, className: 'summary warn' };
+    if (skipped) return { text: `${skipped} completed without acknowledgement`, className: 'summary warn' };
+    return { text: 'All acknowledged', className: 'summary ok' };
+  }
+
   function renderToolbar() {
     if (state.screen !== 'week') {
       toolbar.innerHTML = '';
       return;
     }
-    const end = addDays(state.weekStart, 6);
-    const jobs = visibleJobs().filter((job) => job.date >= state.weekStart && job.date <= end);
-    const waiting = jobs.filter((job) => job.status === 'scheduled').length;
-    const skipped = jobs.filter((job) => job.status === 'completed' && !job.acknowledgedAt).length;
-    const summary = !jobs.length
-      ? '<span class="hint">No cleans this week</span>'
-      : waiting
-        ? `<span class="summary warn">${waiting} not acknowledged</span>`
-        : skipped
-          ? `<span class="summary warn">${skipped} completed without acknowledgement</span>`
-          : '<span class="summary ok">All acknowledged</span>';
+    const start = sundayOf(state.visibleWeek || state.weekStart || todayISO());
+    const summary = weekSummary(start);
     const filters = MODE === 'manager' ? renderFilters() : '';
-    const listIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path></svg>';
-    const zoomIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
-    const days = defaultDays();
     const sliderIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path><circle cx="15" cy="7" r="2.3" fill="currentColor"></circle><circle cx="9" cy="12" r="2.3" fill="currentColor"></circle><circle cx="14" cy="17" r="2.3" fill="currentColor"></circle></svg>';
-    const prevIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5L8.5 12l6 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
-    const nextIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6.5L15.5 12l-6 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
-    const viewButtons = `<button type="button" class="btn ghost icon-btn" data-action="fit-calendar" aria-label="Fit, next 7 days" aria-pressed="${state.calendarMode === 'fit' ? 'true' : 'false'}">${listIcon}</button>
-          <button type="button" class="btn ghost icon-btn" data-action="zoom-two" aria-label="Zoom, next ${days} days" aria-pressed="${state.calendarMode === 'zoom' ? 'true' : 'false'}">${zoomIcon}</button>`;
     toolbar.innerHTML = `
       <div class="weekbar">
         <div class="week-nav">
-          <button type="button" class="btn ghost week-arrow icon-btn" data-action="prev-week" aria-label="Previous week">${prevIcon}</button>
           <button type="button" class="btn ghost" data-action="this-week">Today</button>
-          <button type="button" class="btn ghost week-arrow icon-btn" data-action="next-week" aria-label="Next week">${nextIcon}</button>
-          ${viewButtons}
+          <strong id="weekLabel">${esc(shortWeekLabel(start))}</strong>
+          <span id="weekSummary" class="${summary.className}">${esc(summary.text)}</span>
           <button type="button" class="btn ghost icon-btn" data-action="open-settings" aria-label="Settings">${sliderIcon}</button>
-        </div>
-        <div class="week-title">
-          ${summary}
         </div>
       </div>
       ${filters}`;
   }
 
-  function renderFilters() {
+  function filterChoices() {
     const list = people().filter((person) => person.active || (state.data.jobs || []).some((job) => jobStaffIds(job).includes(person.id)));
     const waiting = (state.data.jobs || []).filter((job) => job.status === 'scheduled').length;
-    const chips = [
+    return [
       ['all', 'All'],
       ['needs', waiting ? `Waiting Ack (${waiting})` : 'Waiting Ack'],
       ...list.map((person) => [person.id, person.name])
     ];
-    return `<div class="filters">${chips.map(([id, label]) =>
-      `<button type="button" class="chip ${state.filter === id ? 'on' : ''}" data-action="filter" data-filter="${esc(id)}">${esc(label)}</button>`
-    ).join('')}</div>`;
+  }
+
+  function activeFilterLabel(chips) {
+    const found = chips.find(([id]) => id === state.filter);
+    if (!found || found[0] === 'all') return 'All staff';
+    return found[1];
+  }
+
+  function renderFilters() {
+    const chips = filterChoices();
+    const label = activeFilterLabel(chips);
+    const open = state.filtersOpen;
+    const icon = open
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14.5L12 8.5l6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5L12 15.5l6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
+    const row = open
+      ? `<div class="filters">${chips.map(([id, name]) =>
+        `<button type="button" class="chip ${state.filter === id ? 'on' : ''}" data-action="filter" data-filter="${esc(id)}">${esc(name)}</button>`
+      ).join('')}</div>`
+      : '';
+    return `<div class="filter-dock">
+      <button type="button" class="filter-bar" data-action="toggle-filters" aria-expanded="${open ? 'true' : 'false'}">
+        <span>Staff · ${esc(label)}</span>
+        ${icon}
+      </button>
+      ${row}
+    </div>`;
+  }
+
+  function weekStarts() {
+    ensureRange();
+    const start = sundayOf(state.rangeFrom);
+    const end = sundayOf(state.rangeTo);
+    const weeks = [];
+    for (let cursor = start; cursor <= end; cursor = addDays(cursor, 7)) weeks.push(cursor);
+    return weeks;
+  }
+
+  function visibleWeekId(scroller) {
+    const weeks = [...scroller.querySelectorAll('.gcal-week')];
+    if (!weeks.length) return '';
+    const bar = scroller.querySelector('.gcal-dowbar');
+    const limit = (bar ? bar.getBoundingClientRect().bottom : scroller.getBoundingClientRect().top) + 2;
+    let current = weeks[0];
+    weeks.forEach((week) => {
+      const head = week.querySelector('.gcal-head') || week;
+      const top = head.getBoundingClientRect().top;
+      if (top <= limit + head.offsetHeight * 0.35) current = week;
+    });
+    return current.dataset.week || '';
+  }
+
+  function scrollWeekIntoView(scroller, sunday) {
+    const el = scroller.querySelector(`.gcal-week[data-week="${sunday}"]`);
+    if (!el) return false;
+    const bar = scroller.querySelector('.gcal-dowbar');
+    scroller.scrollTop += scrollAnchor(scroller, el) - (bar ? bar.offsetHeight : 0);
+    return true;
+  }
+
+  function updateVisibleWeek(scroller) {
+    const id = visibleWeekId(scroller);
+    if (!id || id === state.visibleWeek) return;
+    state.visibleWeek = id;
+    state.weekStart = id;
+    const label = document.getElementById('weekLabel');
+    if (label) label.textContent = shortWeekLabel(id);
+    const summary = document.getElementById('weekSummary');
+    if (!summary) return;
+    const info = weekSummary(id);
+    summary.textContent = info.text;
+    summary.className = info.className;
   }
 
   function scrollToLinkedVisit(scroller) {
-    if (!state.openedOn || state.openedOn !== state.weekStart || !state.openedAt) return false;
-    const heads = [...scroller.querySelectorAll('.gcal-dayhead')];
-    const cols = [...scroller.querySelectorAll('.gcal-col')];
-    const index = heads.findIndex((head) => head.dataset.date === state.openedOn);
-    const col = cols[index];
+    if (!state.openedOn || !state.openedAt) return false;
+    const col = scroller.querySelector(`.gcal-col[data-date="${state.openedOn}"]`);
     if (!col) return false;
     const event = [...col.querySelectorAll('.gcal-event')].find((button) => button.dataset.time === state.openedAt);
     if (!event) return false;
     const top = event.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
-    const header = scroller.querySelector('.gcal-head');
-    scroller.scrollTop = Math.max(0, top - (header ? header.offsetHeight : 0) - 8);
+    const bar = scroller.querySelector('.gcal-dowbar');
+    const head = col.closest('.gcal-week') && col.closest('.gcal-week').querySelector('.gcal-head');
+    const sticky = (bar ? bar.offsetHeight : 0) + (head ? head.offsetHeight : 0);
+    scroller.scrollTop = Math.max(0, top - sticky - 8);
+    state.openedOn = '';
+    state.openedAt = '';
     return true;
   }
 
   function renderWeek() {
     const jobs = visibleJobs();
     const today = todayISO();
-    const days = Array.from({ length: zoomDays() }, (_, index) => addDays(state.weekStart, index));
     const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const byDate = new Map();
+    jobs.forEach((job) => {
+      const list = byDate.get(job.date) || [];
+      list.push(job);
+      byDate.set(job.date, list);
+    });
+    byDate.forEach((list) => {
+      list.sort((a, b) =>
+        minutesOf(a.startTime) - minutesOf(b.startTime) ||
+        String(a.staffName || '').localeCompare(String(b.staffName || '')) ||
+        String(a.id).localeCompare(String(b.id))
+      );
+    });
+    const weeks = weekStarts().map((start) => {
+      const days = Array.from({ length: 7 }, (_, index) => addDays(start, index));
+      return `<section class="gcal-week" data-week="${start}">
+        <div class="gcal-head">
+          ${days.map((date) => {
+            const parts = dateParts(date);
+            const showMonth = parts.getDate() === 1 || weekdayIndex(date) === 0;
+            return `<div class="gcal-dayhead ${date === today ? 'today' : ''}" data-date="${date}">
+              <span class="gcal-mon">${showMonth ? MONTHS[parts.getMonth()] : ''}</span>
+              <span class="gcal-dom ${date === today ? 'today' : ''}">${parts.getDate()}</span>
+              ${MODE === 'manager' ? `<button type="button" class="gcal-plus" data-action="add" data-date="${date}" aria-label="Add a clean on ${esc(prettyDate(date))}">+</button>` : ''}
+            </div>`;
+          }).join('')}
+        </div>
+        <div class="gcal-body">
+          ${days.map((date) => {
+            const dayJobs = byDate.get(date) || [];
+            return `<div class="gcal-col ${date === today ? 'today' : ''}" data-date="${date}">
+              ${dayJobs.map((job) => renderEvent(job)).join('')}
+            </div>`;
+          }).join('')}
+        </div>
+      </section>`;
+    }).join('');
     view.innerHTML = `<div class="gcal" id="gcal">
-      <div class="gcal-head">
-        ${days.map((date) => `<div class="gcal-dayhead ${date === today ? 'today' : ''}" data-date="${date}">
-          <span class="gcal-dow">${names[weekdayIndex(date)]}</span>
-          <span class="gcal-dom ${date === today ? 'today' : ''}">${dateParts(date).getDate()}</span>
-          ${MODE === 'manager' ? `<button type="button" class="gcal-plus" data-action="add" data-date="${date}" aria-label="Add a clean on ${esc(prettyDate(date))}">+</button>` : ''}
-        </div>`).join('')}
-      </div>
-      <div class="gcal-body">
-        ${days.map((date) => {
-          const dayJobs = jobs.filter((job) => job.date === date).sort((a, b) =>
-            minutesOf(a.startTime) - minutesOf(b.startTime) ||
-            String(a.staffName || '').localeCompare(String(b.staffName || '')) ||
-            String(a.id).localeCompare(String(b.id))
-          );
-          return `<div class="gcal-col ${date === today ? 'today' : ''}">
-            ${dayJobs.map((job) => renderEvent(job)).join('')}
-          </div>`;
-        }).join('')}
-      </div>
+      <div class="gcal-dowbar">${names.map((name) => `<span>${name}</span>`).join('')}</div>
+      ${weeks}
     </div>`;
     const scroller = document.getElementById('gcal');
     if (!scroller) return;
     layoutCalendar();
-    bindCalendarZoom(scroller);
-    if (state.savedScroll) {
-      scroller.scrollLeft = state.savedScroll.left;
-      scroller.scrollTop = state.savedScroll.top;
-      state.savedScroll = null;
-      return;
+    restoreCalendarScroll(scroller);
+    updateVisibleWeek(scroller);
+    scroller.addEventListener('scroll', onCalendarScroll, { passive: true });
+  }
+
+  function restoreCalendarScroll(scroller) {
+    state.allowExtend = false;
+    const saved = state.savedScroll;
+    state.savedScroll = undefined;
+    if (saved && saved.week) {
+      const el = scroller.querySelector(`.gcal-week[data-week="${saved.week}"]`);
+      if (el && Number.isFinite(saved.delta)) scroller.scrollTop += scrollAnchor(scroller, el) - saved.delta;
+    } else if (saved && Number.isFinite(saved.top)) {
+      scroller.scrollTop = saved.top;
+    } else {
+      const jumpToFocus = !state.visibleWeek;
+      const focus = state.visibleWeek || sundayOf(state.focusDate || state.weekStart || todayISO());
+      scrollWeekIntoView(scroller, focus);
+      if (jumpToFocus) scrollToLinkedVisit(scroller);
     }
-    const head = scroller.querySelector(`.gcal-dayhead[data-date="${state.weekStart}"]`);
-    if (head) {
-      const delta = head.getBoundingClientRect().left - scroller.getBoundingClientRect().left;
-      scroller.scrollLeft += delta;
-    }
-    if (scrollToLinkedVisit(scroller)) return;
-    scroller.scrollTop = 0;
+    requestAnimationFrame(() => {
+      state.allowExtend = true;
+      onCalendarScroll();
+    });
   }
 
-  function mobileCalendar() {
-    return window.matchMedia('(max-width: 760px)').matches;
+  function onCalendarScroll() {
+    const scroller = document.getElementById('gcal');
+    if (!scroller) return;
+    updateVisibleWeek(scroller);
+    if (!state.allowExtend || state.extending || state.saving || !scroller.clientHeight) return;
+    const edge = Math.max(280, scroller.clientHeight * 0.85);
+    if (scroller.scrollTop < edge) extendCalendar(-1);
+    else if (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < edge) extendCalendar(1);
   }
 
-  function defaultDays() {
-    const saved = Number(localStorage.getItem('eliteTasksDays'));
-    if (saved >= 1 && saved <= 7) return saved;
-    return 7;
-  }
-
-  function zoomDays() {
-    if (state.calendarMode === 'fit' && state.fitDays >= 1) return state.fitDays;
-    const chosen = Number(state.zoomDays);
-    if (chosen >= 1 && chosen <= 7) return chosen;
-    return defaultDays();
-  }
-
-  function setZoomDays(days) {
-    state.calendarMode = 'zoom';
-    const next = Math.min(7, Math.max(1, days));
-    if (next === zoomDays() && state.zoomDays === next) return;
-    state.zoomDays = next;
-    localStorage.setItem('eliteTasksDays', String(next));
-    render();
+  function extendCalendar(direction) {
+    if (state.extending || state.saving) return;
+    ensureRange();
+    const anchor = sundayOf(todayISO());
+    const minFrom = addDays(anchor, -7 * 104);
+    const maxTo = addDays(anchor, 7 * 78 + 6);
+    if (direction < 0 && state.rangeFrom <= minFrom) return;
+    if (direction > 0 && state.rangeTo >= maxTo) return;
+    const scroller = document.getElementById('gcal');
+    if (!scroller) return;
+    const weeks = [...scroller.querySelectorAll('.gcal-week')];
+    const marker = direction < 0 ? weeks[0] : weeks[weeks.length - 1];
+    if (!marker) return;
+    state.extending = true;
+    state.saving = true;
+    state.allowExtend = false;
+    if (direction < 0) state.rangeFrom = addDays(state.rangeFrom, -7 * 8);
+    else state.rangeTo = addDays(state.rangeTo, 7 * 8);
+    if (state.rangeFrom < minFrom) state.rangeFrom = minFrom;
+    if (state.rangeTo > maxTo) state.rangeTo = maxTo;
+    loadWeek({ preserveEdge: direction < 0 ? 'start' : 'end' }).catch((err) => {
+      if (err.status !== 401) toast(err.message || 'Something went wrong.');
+    }).finally(() => {
+      state.extending = false;
+      state.saving = false;
+    });
   }
 
   function layoutCalendar() {
     const scroller = document.getElementById('gcal');
     if (!scroller) return;
-    const count = scroller.querySelectorAll('.gcal-dayhead').length || 28;
-    const slot = scroller.clientWidth / Math.max(1, zoomDays());
-    const columns = Array.from({ length: count }, () => `${slot}px`).join(' ');
-    scroller.classList.toggle('gcal-narrow', slot < 96);
-    scroller.querySelectorAll('.gcal-head, .gcal-body').forEach((row) => {
-      row.style.gridTemplateColumns = columns;
-    });
-  }
-
-  function bindCalendarZoom(scroller) {
-    let pinch = null;
-    const distance = (event) => {
-      const [a, b] = event.touches;
-      return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-    };
-    scroller.addEventListener('touchstart', (event) => {
-      if (event.touches.length === 2) pinch = distance(event);
-    }, { passive: true });
-    scroller.addEventListener('touchmove', (event) => {
-      if (event.touches.length !== 2 || !pinch) return;
-      const next = distance(event);
-      if (next > pinch * 1.2) {
-        pinch = next;
-        setZoomDays(zoomDays() - 1);
-      } else if (next < pinch * 0.8) {
-        pinch = next;
-        setZoomDays(zoomDays() + 1);
-      }
-    }, { passive: true });
-    scroller.addEventListener('touchend', () => { pinch = null; });
-    scroller.addEventListener('wheel', (event) => {
-      if (!event.ctrlKey) return;
-      event.preventDefault();
-      setZoomDays(zoomDays() + (event.deltaY > 0 ? 1 : -1));
-    }, { passive: false });
+    const bar = scroller.querySelector('.gcal-dowbar');
+    if (bar) scroller.style.setProperty('--dow-h', `${bar.offsetHeight}px`);
+    scroller.classList.toggle('gcal-narrow', scroller.clientWidth / 7 < 104);
   }
 
   window.addEventListener('resize', () => {
@@ -594,6 +714,8 @@
       return;
     }
     layoutCalendar();
+    const scroller = document.getElementById('gcal');
+    if (scroller && state.screen === 'week') updateVisibleWeek(scroller);
   });
 
   function renderEvent(job) {
@@ -666,7 +788,6 @@
 
   function openSettings() {
     const syncOn = calendarSyncOn();
-    const days = defaultDays();
     const token = MODE === 'cleaner' ? TOKEN : (state.data && state.data.calendarToken);
     const https = token ? calendarHttps(token) : '';
     const webcal = https.replace(/^https?:/i, 'webcal:');
@@ -682,9 +803,6 @@
       ${sheetHead('Settings')}
       <label>Calendar sync</label>
       ${choiceButtons('calendarSync', [['1', 'On'], ['0', 'Off']], syncOn ? '1' : '0')}
-      <label>Default view</label>
-      ${choiceButtons('defaultDays', [1, 2, 3, 4, 5, 6, 7].map((count) => [String(count), `${count} day${count === 1 ? '' : 's'}`]), String(days))}
-      <p class="hint">The calendar opens on today and the next days you choose. Fit still shows 7 days.</p>
       <div id="syncBox">${syncBody}</div>
     </div>`);
   }
@@ -1505,36 +1623,34 @@
       render();
       return;
     }
-    if (action === 'filter') {
-      state.filter = target.dataset.filter;
+    if (action === 'toggle-filters') {
+      state.filtersOpen = !state.filtersOpen;
       render();
       return;
     }
-    if (action === 'next-week' || action === 'prev-week' || action === 'this-week') {
-      if (action === 'next-week') state.weekStart = addDays(state.weekStart, 7);
-      if (action === 'prev-week') state.weekStart = addDays(state.weekStart, -7);
-      if (action === 'this-week') state.weekStart = todayISO();
-      guard(() => loadWeek());
+    if (action === 'filter') {
+      state.filter = target.dataset.filter;
+      state.filtersOpen = false;
+      render();
       return;
     }
-    if (action === 'zoom-in' || action === 'zoom-out') {
-      setZoomDays(zoomDays() + (action === 'zoom-in' ? -1 : 1));
-      return;
-    }
-    if (action === 'zoom-two') {
-      state.calendarMode = 'zoom';
-      state.zoomDays = defaultDays();
-      state.fitHourPx = 0;
-      state.weekStart = todayISO();
-      guard(() => loadWeek());
-      return;
-    }
-    if (action === 'fit-calendar') {
-      state.calendarMode = 'fit';
-      state.fitHourPx = 0;
-      state.fitLocked = false;
-      state.fitDays = 7;
-      state.weekStart = todayISO();
+    if (action === 'this-week') {
+      const today = todayISO();
+      state.weekStart = sundayOf(today);
+      state.focusDate = today;
+      state.visibleWeek = '';
+      const inRange = state.rangeFrom && today >= state.rangeFrom && today <= state.rangeTo;
+      const scroller = document.getElementById('gcal');
+      state.allowExtend = false;
+      if (inRange && scroller && scrollWeekIntoView(scroller, state.weekStart)) {
+        updateVisibleWeek(scroller);
+        requestAnimationFrame(() => { state.allowExtend = true; });
+        return;
+      }
+      state.allowExtend = true;
+      state.rangeFrom = '';
+      state.rangeTo = '';
+      state.savedScroll = null;
       guard(() => loadWeek());
       return;
     }
@@ -1603,19 +1719,6 @@
         toast(on ? 'Calendar sync on' : 'Calendar sync off');
         openSettings();
       });
-      return;
-    }
-    if (action === 'pick-choice' && target.dataset.group === 'defaultDays') {
-      const days = Math.min(7, Math.max(1, Number(target.dataset.value) || 2));
-      localStorage.setItem('eliteTasksDays', String(days));
-      state.calendarMode = 'zoom';
-      state.zoomDays = days;
-      state.fitHourPx = 0;
-      state.weekStart = todayISO();
-      target.parentElement.querySelectorAll('[data-group="defaultDays"]').forEach((button) => {
-        button.setAttribute('aria-pressed', button.dataset.value === String(days) ? 'true' : 'false');
-      });
-      guard(() => loadWeek());
       return;
     }
     if (action === 'pick-choice') {
