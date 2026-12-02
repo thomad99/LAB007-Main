@@ -21,10 +21,9 @@
     button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #99d5c5; outline-offset: 2px; }
     .wrap { width: min(1120px, 100%); margin: 0 auto; padding: 18px 16px 28px; }
     .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-    .refresh { width: 44px; height: 44px; border: 1px solid #d6d3d1; border-radius: 14px; background: #fff; color: var(--ink); display: grid; place-items: center; padding: 0; flex: 0 0 auto; }
-    .refresh svg { width: 22px; height: 22px; }
-    .refresh.spin svg { animation: refresh-spin .7s linear; }
-    @keyframes refresh-spin { to { transform: rotate(360deg); } }
+    body.mode-manager .chrome { position: sticky; top: 0; z-index: 20; background: var(--bg); }
+    .refresh { width: 44px; height: 44px; border: 1px solid #d6d3d1; border-radius: 14px; background: #fff; color: var(--green); display: grid; place-items: center; padding: 0; flex: 0 0 auto; font-size: 28px; font-weight: 750; line-height: 1; }
+    body.mode-cleaner .refresh { display: none; }
     .eyebrow { margin: 0; color: var(--green); font-size: 13px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
     h1 { margin: 2px 0 0; font-size: clamp(1.5rem, 5vw, 2rem); line-height: 1.1; }
     h2 { margin: 0; font-size: 1.25rem; }
@@ -65,12 +64,12 @@
     .filters { display: flex; gap: 6px; overflow-x: auto; padding: 6px 0 2px; }
     .chip { flex: 0 0 auto; min-height: 32px; border-radius: 999px; border: 1px solid #d6d3d1; background: #fff; padding: 4px 10px; font-size: 13px; font-weight: 750; }
     .chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
-    .gcal { --dow-h: 28px; background: #fff; border: 1px solid #dadce0; border-radius: 12px; overflow-x: hidden; overflow-y: auto; max-height: calc(100dvh - 180px); min-height: 220px; }
-    .gcal-dowbar, .gcal-head, .gcal-body { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); width: 100%; }
+    .gcal { --dow-h: 28px; background: #fff; border: 1px solid #dadce0; border-radius: 12px; overflow-x: clip; overflow-y: auto; max-height: calc(100dvh - 180px); min-height: 220px; touch-action: pan-y; }
+    .gcal-dowbar, .gcal-dates, .gcal-body { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); width: 100%; }
     .gcal-dowbar { position: sticky; top: 0; z-index: 6; align-items: center; background: #fff; border-bottom: 1px solid #dadce0; text-align: center; padding: 6px 0 4px; }
     .gcal-dowbar span { color: #70757a; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
     .gcal-week { border-bottom: 1px solid #e8eaed; }
-    .gcal-head { position: sticky; top: var(--dow-h); z-index: 4; background: #fff; border-bottom: 1px solid #f1f3f4; }
+    .gcal-dates { position: sticky; top: var(--dow-h); z-index: 5; background: #fff; border-bottom: 1px solid #f1f3f4; }
     .gcal-dayhead { position: relative; text-align: center; padding: 3px 2px 5px; min-width: 0; }
     .gcal-mon { display: block; height: 12px; color: #70757a; font-size: 10px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
     .gcal-dom { width: 28px; height: 28px; margin: 1px auto 0; border-radius: 50%; display: grid; place-items: center; font-size: 15px; font-weight: 650; }
@@ -84,9 +83,9 @@
     .gcal-event.acknowledged { background: #bbf7d0; color: #14532d; }
     .gcal-event.completed { background: #166534; color: #f0fdf4; }
     .gcal-event span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; word-break: break-word; }
-    .gcal-event span + span { -webkit-line-clamp: 1; font-weight: 650; }
+    .gcal-event span + span { -webkit-line-clamp: 1; flex: 0 0 auto; font-weight: 650; }
     .gcal.gcal-narrow .gcal-event { height: 72px; font-size: 11px; padding: 4px 3px; }
-    .gcal.gcal-narrow .gcal-event span { -webkit-line-clamp: 3; }
+    .gcal.gcal-narrow .gcal-event span { -webkit-line-clamp: 2; }
     .gcal.gcal-narrow .gcal-event span + span { -webkit-line-clamp: 1; }
     .gcal.gcal-narrow .gcal-dowbar span { font-size: 10px; letter-spacing: 0; }
     .gcal.gcal-narrow .gcal-dom { width: 24px; height: 24px; font-size: 13px; }
@@ -133,12 +132,15 @@
     .row-actions .btn { flex: 1 1 140px; }
     .dot { width: 12px; height: 12px; border-radius: 99px; display: inline-block; margin-right: 6px; }
     .person { display: flex; align-items: center; }
-    .sheet { position: fixed; inset: 0; z-index: 20000; display: flex; align-items: flex-end; justify-content: center; }
+    .sheet { position: fixed; inset: 0; z-index: 20000; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
     .backdrop { position: absolute; inset: 0; border: 0; background: rgba(28,25,23,.45); }
-    .sheet-card { position: relative; width: min(560px, 100%); max-height: min(92vh, 840px); overflow: auto; background: #fff; border-radius: 22px 22px 0 0; padding: 16px 16px calc(18px + env(safe-area-inset-bottom)); }
+    .sheet-card { position: relative; width: min(560px, 100%); min-width: 0; max-width: 100%; max-height: min(92vh, 840px); overflow-x: hidden; overflow-y: auto; touch-action: pan-y; background: #fff; border-radius: 22px 22px 0 0; padding: 16px 16px calc(18px + env(safe-area-inset-bottom)); }
+    .sheet-card form, .sheet-card .choices, .sheet-card .stack, .sheet-card .sheet-head { min-width: 0; max-width: 100%; }
+    .sheet-card input, .sheet-card select, .sheet-card textarea { width: 100%; max-width: 100%; min-width: 0; }
     .sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+    .sheet-head h2 { min-width: 0; }
     .choices { display: flex; flex-wrap: wrap; gap: 8px; }
-    .choice { min-height: 44px; border-radius: 999px; border: 1px solid #d6d3d1; background: #fff; padding: 8px 12px; font-weight: 700; }
+    .choice { min-height: 44px; max-width: 100%; border-radius: 999px; border: 1px solid #d6d3d1; background: #fff; padding: 8px 12px; font-weight: 700; overflow-wrap: anywhere; }
     .choice[aria-pressed="true"] { background: var(--green); color: #fff; border-color: var(--green); }
     .pick { width: 100%; text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 14px; padding: 10px 12px; margin-top: 8px; }
     .pick strong, .pick span { display: block; }
@@ -294,21 +296,18 @@
   </div>
   <div id="shell" hidden>
     <div class="wrap">
+      <div class="chrome">
       <header class="top">
         <div>
           <p class="eyebrow">Elite Cleaning Services</p>
           <h1>Elite Task Manager</h1>
           <p id="who" class="who"></p>
         </div>
-        <button class="refresh" type="button" data-action="refresh" aria-label="Refresh">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
-            <path d="M21 3v6h-6"></path>
-          </svg>
-        </button>
+        <button class="refresh" type="button" data-action="add" aria-label="Add a clean">+</button>
       </header>
       <div id="tabs" class="tabs"></div>
       <div id="toolbar"></div>
+      </div>
       <div id="view"></div>
     </div>
     <nav id="bottomNav" class="bottom-nav" aria-label="Sections"></nav>
@@ -320,6 +319,6 @@
     </div>
   </div>
   <div id="toast" class="toast" hidden></div>
-  <script src="/js/elite-tasks.js?v=67"></script>
+  <script src="/js/elite-tasks.js?v=76"></script>
 </body>
 </html>

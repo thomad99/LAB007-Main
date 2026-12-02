@@ -322,6 +322,27 @@
     state.rangeTo = addDays(anchor, 7 * 24 + 6);
   }
 
+  function includeDates(from, to) {
+    const start = from || todayISO();
+    const end = to && to > start ? to : start;
+    ensureRange();
+    const anchor = sundayOf(todayISO());
+    const minFrom = addDays(anchor, -7 * 104);
+    const maxTo = addDays(anchor, 7 * 78 + 6);
+    const first = sundayOf(start);
+    const last = addDays(sundayOf(end), 6);
+    if (first < state.rangeFrom) state.rangeFrom = first < minFrom ? minFrom : first;
+    if (last > state.rangeTo) state.rangeTo = last > maxTo ? maxTo : last;
+  }
+
+  function showBooked(from, to) {
+    const start = from || todayISO();
+    state.focusDate = start;
+    state.weekStart = sundayOf(start);
+    state.visibleWeek = '';
+    includeDates(start, to);
+  }
+
   function weekQuery() {
     ensureRange();
     const today = todayISO();
@@ -382,8 +403,8 @@
   function people() {
     const list = ((state.data && state.data.staff) || []).slice();
     return list.sort((a, b) => {
-      const rank = (person) => String(person && person.name || '').toLowerCase() === 'petra' ? 0 : 1;
-      return rank(a) - rank(b);
+      const rank = (person) => firstName(person && person.name).toLowerCase() === 'petra' ? 0 : 1;
+      return rank(a) - rank(b) || String(a.name || '').localeCompare(String(b.name || ''));
     });
   }
 
@@ -539,23 +560,39 @@
   function visibleWeekId(scroller) {
     const weeks = [...scroller.querySelectorAll('.gcal-week')];
     if (!weeks.length) return '';
-    const bar = scroller.querySelector('.gcal-dowbar');
-    const limit = (bar ? bar.getBoundingClientRect().bottom : scroller.getBoundingClientRect().top) + 2;
+    const pin = scroller.querySelector('.gcal-dates') || scroller.querySelector('.gcal-dowbar');
+    const limit = (pin ? pin.getBoundingClientRect().bottom : scroller.getBoundingClientRect().top) + 2;
     let current = weeks[0];
     weeks.forEach((week) => {
-      const head = week.querySelector('.gcal-head') || week;
-      const top = head.getBoundingClientRect().top;
-      if (top <= limit + head.offsetHeight * 0.35) current = week;
+      if (week.getBoundingClientRect().top <= limit) current = week;
     });
     return current.dataset.week || '';
+  }
+
+  function calendarPinHeight(scroller) {
+    const bar = scroller.querySelector('.gcal-dowbar');
+    const dates = scroller.querySelector('.gcal-dates');
+    return (bar ? bar.offsetHeight : 0) + (dates ? dates.offsetHeight : 0);
   }
 
   function scrollWeekIntoView(scroller, sunday) {
     const el = scroller.querySelector(`.gcal-week[data-week="${sunday}"]`);
     if (!el) return false;
-    const bar = scroller.querySelector('.gcal-dowbar');
-    scroller.scrollTop += scrollAnchor(scroller, el) - (bar ? bar.offsetHeight : 0);
+    scroller.scrollTop += scrollAnchor(scroller, el) - calendarPinHeight(scroller);
     return true;
+  }
+
+  function dateHeads(start) {
+    const today = todayISO();
+    return Array.from({ length: 7 }, (_, index) => addDays(start, index)).map((date) => {
+      const parts = dateParts(date);
+      const showMonth = parts.getDate() === 1 || weekdayIndex(date) === 0;
+      return `<div class="gcal-dayhead ${date === today ? 'today' : ''}" data-date="${date}">
+        <span class="gcal-mon">${showMonth ? MONTHS[parts.getMonth()] : ''}</span>
+        <span class="gcal-dom ${date === today ? 'today' : ''}">${parts.getDate()}</span>
+        ${MODE === 'manager' ? `<button type="button" class="gcal-plus" data-action="add" data-date="${date}" aria-label="Add a clean on ${esc(prettyDate(date))}">+</button>` : ''}
+      </div>`;
+    }).join('');
   }
 
   function updateVisibleWeek(scroller) {
@@ -563,6 +600,8 @@
     if (!id || id === state.visibleWeek) return;
     state.visibleWeek = id;
     state.weekStart = id;
+    const dates = document.getElementById('gcalDates');
+    if (dates) dates.innerHTML = dateHeads(id);
     const label = document.getElementById('weekLabel');
     if (label) label.textContent = shortWeekLabel(id);
     const summary = document.getElementById('weekSummary');
@@ -580,8 +619,8 @@
     if (!event) return false;
     const top = event.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
     const bar = scroller.querySelector('.gcal-dowbar');
-    const head = col.closest('.gcal-week') && col.closest('.gcal-week').querySelector('.gcal-head');
-    const sticky = (bar ? bar.offsetHeight : 0) + (head ? head.offsetHeight : 0);
+    const dates = scroller.querySelector('.gcal-dates');
+    const sticky = (bar ? bar.offsetHeight : 0) + (dates ? dates.offsetHeight : 0);
     scroller.scrollTop = Math.max(0, top - sticky - 8);
     state.openedOn = '';
     state.openedAt = '';
@@ -608,17 +647,6 @@
     const weeks = weekStarts().map((start) => {
       const days = Array.from({ length: 7 }, (_, index) => addDays(start, index));
       return `<section class="gcal-week" data-week="${start}">
-        <div class="gcal-head">
-          ${days.map((date) => {
-            const parts = dateParts(date);
-            const showMonth = parts.getDate() === 1 || weekdayIndex(date) === 0;
-            return `<div class="gcal-dayhead ${date === today ? 'today' : ''}" data-date="${date}">
-              <span class="gcal-mon">${showMonth ? MONTHS[parts.getMonth()] : ''}</span>
-              <span class="gcal-dom ${date === today ? 'today' : ''}">${parts.getDate()}</span>
-              ${MODE === 'manager' ? `<button type="button" class="gcal-plus" data-action="add" data-date="${date}" aria-label="Add a clean on ${esc(prettyDate(date))}">+</button>` : ''}
-            </div>`;
-          }).join('')}
-        </div>
         <div class="gcal-body">
           ${days.map((date) => {
             const dayJobs = byDate.get(date) || [];
@@ -629,8 +657,10 @@
         </div>
       </section>`;
     }).join('');
+    const pinStart = sundayOf(state.visibleWeek || state.focusDate || state.weekStart || today);
     view.innerHTML = `<div class="gcal" id="gcal">
       <div class="gcal-dowbar">${names.map((name) => `<span>${name}</span>`).join('')}</div>
+      <div class="gcal-dates" id="gcalDates">${dateHeads(pinStart)}</div>
       ${weeks}
     </div>`;
     const scroller = document.getElementById('gcal');
@@ -718,11 +748,25 @@
     if (scroller && state.screen === 'week') updateVisibleWeek(scroller);
   });
 
+  function firstName(name) {
+    return String(name || '').trim().split(/\s+/)[0];
+  }
+
+  function cleanerFirstNames(job) {
+    const ids = jobStaffIds(job);
+    const fromPeople = ids.map((id) => {
+      const person = people().find((item) => item.id === id);
+      return firstName(person && person.name);
+    }).filter(Boolean);
+    if (fromPeople.length) return fromPeople.join(', ');
+    return String(job.staffName || '').split(',').map((name) => firstName(name)).filter(Boolean).join(', ');
+  }
+
   function renderEvent(job) {
     const tone = job.status === 'acknowledged' || job.status === 'completed' ? job.status : 'scheduled';
-    const who = job.staffName || '';
     const place = placeLabel(job);
-    const label = `${place}${who ? `, ${who}` : ''}`;
+    const who = cleanerFirstNames(job);
+    const label = who ? `${place}, ${who}` : place;
     return `<button type="button" class="gcal-event ${tone}" data-action="open-job" data-id="${esc(job.id)}" data-time="${esc(job.startTime)}" title="${esc(label)}" aria-label="${esc(label)}">
       <span>${esc(place)}</span>
       ${who ? `<span>${esc(who)}</span>` : ''}
@@ -978,10 +1022,38 @@
     </form>`;
   }
 
+  let openVisit = 0;
+
+  function photoIds(job) {
+    return (Array.isArray(job && job.photos) ? job.photos : []).map((photo) => photo.id).join(',');
+  }
+
   function openJob(id) {
     const job = ((state.data && state.data.jobs) || []).find((item) => item.id === id);
     if (!job) return;
+    const token = ++openVisit;
     openSheet(visitSheet(job), 'visit');
+    hydratePhotos();
+    refreshVisit(id, token).catch(() => {});
+  }
+
+  async function refreshVisit(id, token) {
+    const data = await api(`/api/elite-tasks/jobs/${encodeURIComponent(id)}`);
+    if (token !== openVisit) return;
+    const fresh = data && data.job;
+    const showing = document.querySelector('#sheetBody [data-visit]');
+    if (!fresh || fresh.id !== id || !showing || showing.dataset.visit !== id) return;
+    const jobs = (state.data && state.data.jobs) || [];
+    const index = jobs.findIndex((item) => item.id === id);
+    const previous = index >= 0 ? jobs[index] : null;
+    const unchanged = previous
+      && photoIds(previous) === photoIds(fresh)
+      && previous.status === fresh.status
+      && (previous.staffName || '') === (fresh.staffName || '')
+      && (previous.payment || '') === (fresh.payment || '');
+    if (index >= 0) jobs[index] = fresh;
+    if (unchanged || token !== openVisit) return;
+    openSheet(visitSheet(fresh), 'visit');
     hydratePhotos();
   }
 
@@ -1016,15 +1088,6 @@
     const mapQuery = encodeURIComponent(address || place);
     const acked = job.status === 'acknowledged' || job.status === 'completed';
     const done = job.status === 'completed';
-    const ackTone = done ? 'completed' : acked ? 'acknowledged' : 'scheduled';
-    const doneTone = done ? 'completed' : 'scheduled';
-    const doneAction = MODE === 'manager' ? 'manager-status' : 'complete';
-    const doneStatus = MODE === 'manager' ? ' data-status="completed"' : '';
-    const ackStep = progressStep('Cleaner acknowledged', ackTone, MODE === 'cleaner' && job.status === 'scheduled' ? `data-action="ack" data-id="${esc(job.id)}"` : '');
-    const doneStep = progressStep('Cleaning completed', doneTone, done ? '' : `data-action="${doneAction}" data-id="${esc(job.id)}"${doneStatus}`);
-    const doneButton = done
-      ? ''
-      : `<button type="button" class="visit-done" data-action="${doneAction}" data-id="${esc(job.id)}"${doneStatus}>${visitIcon('check')} Mark completed</button>`;
     const more = [];
     if (MODE === 'manager') {
       more.push(`<button type="button" class="btn ghost" data-action="edit-job" data-id="${esc(job.id)}">Edit</button>`);
@@ -1043,7 +1106,7 @@
       const text = href ? href.replace(/^tel:/, 'sms:') : '';
       return `<div class="visit-row">${visitIcon('phone')}<div class="grow"><span class="tile-label">Contact phone</span><strong>${esc(job.phone)}</strong></div>${text ? `<a class="visit-chip" href="${esc(text)}">Text</a>` : ''}${href ? `<a class="visit-chip" href="${esc(href)}">Call</a>` : ''}</div>`;
     })() : '';
-    return `<div class="visit">
+    return `<div class="visit" data-visit="${esc(job.id)}">
       <div class="visit-top">
         <div>
           <p class="visit-date">${esc(visitDate(job.date))}</p>
@@ -1077,12 +1140,14 @@
       ${job.propertyNotes ? `<div class="visit-row"><div class="grow"><span class="tile-label">Property notes</span><strong class="pre">${esc(job.propertyNotes)}</strong></div></div>` : ''}
       ${job.visitNote ? `<div class="visit-row"><div class="grow"><span class="tile-label">This visit</span><strong class="pre">${esc(job.visitNote)}</strong></div></div>` : ''}
       ${photoGallery(job)}
-      ${MODE === 'cleaner' ? staffActions(job) : `<h3 class="visit-section">Visit progress</h3>
-      ${ackStep}
-      ${doneStep}
+      ${MODE === 'cleaner' ? staffActions(job) : `${assignCleaners(job)}
+      <h3 class="visit-section">Visit progress</h3>
+      <div class="visit-bill">
+        ${tickBox('Acknowledged', acked, `data-action="manager-status" data-id="${esc(job.id)}" data-status="${acked && !done ? 'scheduled' : 'acknowledged'}"${done ? ' disabled' : ''}`)}
+        ${tickBox('Completed', done, `data-action="manager-status" data-id="${esc(job.id)}" data-status="${done ? 'acknowledged' : 'completed'}"`)}
+      </div>
       ${job.seriesId && job.status === 'scheduled' ? '<p class="hint">Acknowledging covers every visit on this schedule with the same cleaner.</p>' : ''}
-      ${billingCards(job)}
-      ${doneButton}`}
+      ${billingCards(job)}`}
     </div>`;
   }
 
@@ -1192,10 +1257,15 @@
     box.hidden = false;
   }
 
-  function progressStep(label, tone, attrs) {
-    const body = `<span class="visit-dot ${tone}"></span><span>${label}</span>`;
-    if (!attrs) return `<div class="visit-step ${tone}">${body}</div>`;
-    return `<button type="button" class="visit-step ${tone}" ${attrs}>${body}</button>`;
+  function assignCleaners(job) {
+    const selected = new Set(jobStaffIds(job));
+    const chips = activePeople().map((person) => {
+      const on = selected.has(person.id);
+      const label = firstName(person.name) || person.name;
+      return `<button type="button" class="choice" data-action="assign-staff" data-id="${esc(job.id)}" data-staff="${esc(person.id)}" aria-pressed="${on ? 'true' : 'false'}">${esc(label)}</button>`;
+    }).join('');
+    if (!chips) return '';
+    return `<h3 class="visit-section">Assign cleaner</h3><div class="choices">${chips}</div>`;
   }
 
   function billingCards(job) {
@@ -1561,6 +1631,7 @@
     if (!body.staffIds.length) return toast('Choose a cleaner.');
     if (!body.date || !body.startTime) return toast('Choose a date and start time.');
     if (minutesOf(body.startTime) < 10 * 60) return toast('The earliest start time is 10:00 AM.');
+    let created = null;
     try {
       if (form.dataset.mode === 'edit') {
         const result = await api(`/api/elite-tasks/jobs/${encodeURIComponent(form.dataset.id)}`, { method: 'PATCH', body: JSON.stringify(body) });
@@ -1571,6 +1642,7 @@
         const result = await api('/api/elite-tasks/jobs', { method: 'POST', body: JSON.stringify(body) });
         const noun = result.count === 1 ? 'clean' : 'cleans';
         toast(`Booked ${result.count} ${noun} through ${prettyDate(result.lastDate)}.${mailNote(result)}`);
+        created = { from: result.firstDate || body.date, to: result.lastDate || body.date };
       }
     } catch (err) {
       if (err.status === 409) {
@@ -1580,7 +1652,8 @@
       throw err;
     }
     closeSheet();
-    await loadWeek({ keepScroll: true });
+    if (created) showBooked(created.from, created.to);
+    await loadWeek(created ? {} : { keepScroll: true });
   }
 
   function showClash(form, message, applyTo) {
@@ -1639,28 +1712,17 @@
       state.weekStart = sundayOf(today);
       state.focusDate = today;
       state.visibleWeek = '';
-      const inRange = state.rangeFrom && today >= state.rangeFrom && today <= state.rangeTo;
-      const scroller = document.getElementById('gcal');
-      state.allowExtend = false;
-      if (inRange && scroller && scrollWeekIntoView(scroller, state.weekStart)) {
-        updateVisibleWeek(scroller);
-        requestAnimationFrame(() => { state.allowExtend = true; });
-        return;
-      }
-      state.allowExtend = true;
-      state.rangeFrom = '';
-      state.rangeTo = '';
       state.savedScroll = null;
       guard(() => loadWeek());
       return;
     }
-    if (action === 'refresh') {
-      const button = target.closest('button');
-      button.classList.add('spin');
-      Promise.resolve(guard(() => loadWeek({ keepScroll: true }))).finally(() => button.classList.remove('spin'));
-      return;
+    if (action === 'add') {
+      const today = todayISO();
+      const start = sundayOf(state.visibleWeek || state.weekStart || today);
+      const end = addDays(start, 6);
+      const date = target.dataset.date || (today >= start && today <= end ? today : start);
+      return openAdd(date);
     }
-    if (action === 'add') return openAdd(target.dataset.date);
     if (action === 'open-job') return openJob(target.dataset.id);
     if (action === 'edit-job') {
       const job = ((state.data && state.data.jobs) || []).find((item) => item.id === target.dataset.id);
@@ -1864,15 +1926,39 @@
       });
       return;
     }
-    if (action === 'manager-status') {
+    if (action === 'assign-staff') {
+      const id = target.dataset.id;
+      const staffId = target.dataset.staff;
+      const job = ((state.data && state.data.jobs) || []).find((item) => item.id === id);
+      if (!job || !staffId) return;
+      const current = jobStaffIds(job);
+      const next = current.includes(staffId) ? current.filter((item) => item !== staffId) : current.concat(staffId);
+      if (!next.length) {
+        toast('Choose at least one cleaner.');
+        return;
+      }
       guard(async () => {
-        await api(`/api/elite-tasks/jobs/${encodeURIComponent(target.dataset.id)}`, {
+        await api(`/api/elite-tasks/jobs/${encodeURIComponent(id)}`, {
           method: 'PATCH',
-          body: JSON.stringify({ status: target.dataset.status })
+          body: JSON.stringify({ staffIds: next })
         });
-        toast('Status updated');
-        closeSheet();
+        toast(next.includes(staffId) ? 'Cleaner assigned' : 'Cleaner removed');
         await loadWeek({ keepScroll: true });
+        openJob(id);
+      });
+      return;
+    }
+    if (action === 'manager-status') {
+      const id = target.dataset.id;
+      const status = target.dataset.status;
+      guard(async () => {
+        await api(`/api/elite-tasks/jobs/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status })
+        });
+        toast(status === 'completed' ? 'Completed' : status === 'scheduled' ? 'Not acknowledged' : 'Acknowledged');
+        await loadWeek({ keepScroll: true });
+        openJob(id);
       });
       return;
     }
@@ -1896,6 +1982,7 @@
         });
         toast(`Added ${result.added} more visits through ${prettyDate(result.lastDate)}.${mailNote(result)}`);
         closeSheet();
+        includeDates(result.lastDate, result.lastDate);
         await loadWeek({ keepScroll: true });
       });
       return;

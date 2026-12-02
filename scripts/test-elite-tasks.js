@@ -231,6 +231,19 @@ async function testPetraAndAlerts() {
   const cleared = await store.snapshot({ from: '2026-11-15', to: '2026-11-30', today: '2026-11-16' });
   assert.strictEqual(cleared.jobs[0].alertDate, '');
   assert.strictEqual(cleared.jobs[1].alertDate, '2026-11-22');
+  const sarah = snap.staff.find((person) => person.name === 'Sarah');
+  await store.updateJob(cleared.jobs[0].id, { staffIds: [petra.id, sarah.id] });
+  const shared = await store.snapshot({ from: '2026-11-16', to: '2026-11-16', today: '2026-11-16' });
+  assert.deepStrictEqual(shared.jobs[0].staffIds, [petra.id, sarah.id]);
+  await store.updateJob(shared.jobs[0].id, { status: 'completed' });
+  const done = await store.snapshot({ from: '2026-11-16', to: '2026-11-16', today: '2026-11-16' });
+  assert.strictEqual(done.jobs[0].status, 'completed');
+  assert.ok(done.jobs[0].acknowledgedAt);
+  await store.updateJob(done.jobs[0].id, { status: 'acknowledged' });
+  const reopened = await store.snapshot({ from: '2026-11-15', to: '2026-11-30', today: '2026-11-16' });
+  assert.strictEqual(reopened.jobs[0].status, 'acknowledged');
+  assert.strictEqual(reopened.jobs[0].completedAt, null);
+  assert.strictEqual(reopened.jobs[1].status, 'scheduled');
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
@@ -429,6 +442,19 @@ async function testHttp() {
       headers: { 'x-elite-tasks-token': sarah.token }
     })).json();
     assert.strictEqual(withPhotos.jobs.find((job) => job.id === booked.jobs[0].id).photos.length, 1);
+    const managerWeek = await (await fetch(`${base}/api/elite-tasks/week?from=2026-11-16&to=2026-12-31&today=2026-11-16`, { headers })).json();
+    const managerJob = managerWeek.jobs.find((job) => job.id === booked.jobs[0].id);
+    assert.strictEqual(managerJob.photos.length, 1);
+    assert.strictEqual(managerJob.photos[0].id, photoBody.photos[0].id);
+    const photoPath = path.join(dir, 'photos', booked.jobs[0].id, `${photoBody.photos[0].id}.png`);
+    assert.strictEqual(fs.readFileSync(photoPath).length, png.length);
+    const reopened = createStore(dir);
+    const saved = await reopened.readJobPhoto(booked.jobs[0].id, photoBody.photos[0].id, '');
+    assert.strictEqual(saved.buffer.length, png.length);
+    const jobRes = await fetch(`${base}/api/elite-tasks/jobs/${booked.jobs[0].id}`, { headers });
+    assert.strictEqual(jobRes.status, 200);
+    const jobBody = await jobRes.json();
+    assert.strictEqual(jobBody.job.photos[0].id, photoBody.photos[0].id);
     const unackRes = await fetch(`${base}/api/elite-tasks/me/jobs/${mine.jobs[0].id}/unack`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-elite-tasks-token': sarah.token },
