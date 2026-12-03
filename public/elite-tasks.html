@@ -64,12 +64,13 @@
     .filters { display: flex; gap: 6px; overflow-x: auto; padding: 6px 0 2px; }
     .chip { flex: 0 0 auto; min-height: 32px; border-radius: 999px; border: 1px solid #d6d3d1; background: #fff; padding: 4px 10px; font-size: 13px; font-weight: 750; }
     .chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
-    .gcal { --dow-h: 28px; background: #fff; border: 1px solid #dadce0; border-radius: 12px; overflow-x: clip; overflow-y: auto; max-height: calc(100dvh - 180px); min-height: 220px; touch-action: pan-y; }
+    .gcal-frame { display: flex; flex-direction: column; min-height: 220px; max-height: calc(100dvh - 180px); background: #fff; border: 1px solid #dadce0; border-radius: 12px; overflow: hidden; }
+    .gcal { flex: 1 1 0; min-height: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; background: #fff; }
     .gcal-dowbar, .gcal-dates, .gcal-body { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); width: 100%; }
-    .gcal-dowbar { position: sticky; top: 0; z-index: 6; align-items: center; background: #fff; border-bottom: 1px solid #dadce0; text-align: center; padding: 6px 0 4px; }
+    .gcal-dowbar { flex: 0 0 auto; align-items: center; background: #fff; border-bottom: 1px solid #dadce0; text-align: center; padding: 6px 0 4px; }
     .gcal-dowbar span { color: #70757a; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
     .gcal-week { border-bottom: 1px solid #e8eaed; }
-    .gcal-dates { position: sticky; top: var(--dow-h); z-index: 5; background: #fff; border-bottom: 1px solid #f1f3f4; }
+    .gcal-dates { flex: 0 0 auto; background: #fff; border-bottom: 1px solid #f1f3f4; }
     .gcal-dayhead { position: relative; text-align: center; padding: 3px 2px 5px; min-width: 0; }
     .gcal-mon { display: block; height: 12px; color: #70757a; font-size: 10px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
     .gcal-dom { width: 28px; height: 28px; margin: 1px auto 0; border-radius: 50%; display: grid; place-items: center; font-size: 15px; font-weight: 650; }
@@ -84,12 +85,12 @@
     .gcal-event.completed { background: #166534; color: #f0fdf4; }
     .gcal-event span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; word-break: break-word; }
     .gcal-event span + span { -webkit-line-clamp: 1; flex: 0 0 auto; font-weight: 650; }
-    .gcal.gcal-narrow .gcal-event { height: 72px; font-size: 11px; padding: 4px 3px; }
-    .gcal.gcal-narrow .gcal-event span { -webkit-line-clamp: 2; }
-    .gcal.gcal-narrow .gcal-event span + span { -webkit-line-clamp: 1; }
-    .gcal.gcal-narrow .gcal-dowbar span { font-size: 10px; letter-spacing: 0; }
-    .gcal.gcal-narrow .gcal-dom { width: 24px; height: 24px; font-size: 13px; }
-    .gcal.gcal-narrow .gcal-plus { width: 14px; height: 14px; font-size: 11px; }
+    .gcal-frame.gcal-narrow .gcal-event { height: 72px; font-size: 11px; padding: 4px 3px; }
+    .gcal-frame.gcal-narrow .gcal-event span { -webkit-line-clamp: 2; }
+    .gcal-frame.gcal-narrow .gcal-event span + span { -webkit-line-clamp: 1; }
+    .gcal-frame.gcal-narrow .gcal-dowbar span { font-size: 10px; letter-spacing: 0; }
+    .gcal-frame.gcal-narrow .gcal-dom { width: 24px; height: 24px; font-size: 13px; }
+    .gcal-frame.gcal-narrow .gcal-plus { width: 14px; height: 14px; font-size: 11px; }
     .jobs { display: flex; flex-direction: column; gap: 8px; }
     .job { background: #fff; border: 1px solid var(--line); border-left-width: 6px; border-radius: 16px; overflow: hidden; }
     .job.scheduled { border-left-color: #ea580c; }
@@ -251,7 +252,7 @@
     }
     @media (min-width: 1100px) {
       .wrap { width: min(1280px, calc(100% - 32px)); }
-      .gcal { max-height: calc(100dvh - 160px); }
+      .gcal-frame { max-height: calc(100dvh - 160px); }
     }
     body.week-screen { height: 100dvh; overflow: hidden; }
     body.week-screen #shell { height: 100%; display: flex; flex-direction: column; min-height: 0; }
@@ -259,7 +260,7 @@
     body.week-screen.kiosk .wrap { height: auto; }
     body.week-screen #toolbar, body.week-screen #tabs, body.week-screen .top { flex: 0 0 auto; }
     body.week-screen #view.fill { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-    body.week-screen .gcal { flex: 1 1 auto; min-height: 0; max-height: none; height: auto; }
+    body.week-screen .gcal-frame { flex: 1 1 0; min-height: 0; max-height: none; }
     body.kiosk { height: 100dvh; overflow: hidden; padding-bottom: 0; }
     body.kiosk #shell { height: 100dvh; display: flex; flex-direction: column; }
     body.kiosk .wrap { width: 100%; max-width: none; height: 100%; margin: 0; padding: 8px 10px; display: flex; flex-direction: column; min-height: 0; }
@@ -273,7 +274,7 @@
     body.kiosk #toolbar { flex: 0 0 auto; }
     body.kiosk #view { flex: 1 1 auto; min-height: 0; overflow: auto; }
     body.kiosk #view.fill { display: flex; flex-direction: column; overflow: hidden; }
-    body.kiosk .gcal { flex: 1 1 auto; min-height: 0; max-height: none; height: auto; border-radius: 10px; }
+    body.kiosk .gcal-frame { flex: 1 1 0; min-height: 0; max-height: none; border-radius: 10px; }
     body.kiosk #view.fill .panel { flex: 0 1 auto; max-height: 22vh; overflow: auto; }
     @media (min-width: 800px) {
       body.kiosk.mode-manager .wrap { padding-bottom: 8px; }
@@ -319,6 +320,6 @@
     </div>
   </div>
   <div id="toast" class="toast" hidden></div>
-  <script src="/js/elite-tasks.js?v=76"></script>
+  <script src="/js/elite-tasks.js?v=77"></script>
 </body>
 </html>

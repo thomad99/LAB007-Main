@@ -560,8 +560,7 @@
   function visibleWeekId(scroller) {
     const weeks = [...scroller.querySelectorAll('.gcal-week')];
     if (!weeks.length) return '';
-    const pin = scroller.querySelector('.gcal-dates') || scroller.querySelector('.gcal-dowbar');
-    const limit = (pin ? pin.getBoundingClientRect().bottom : scroller.getBoundingClientRect().top) + 2;
+    const limit = scroller.getBoundingClientRect().top + 2;
     let current = weeks[0];
     weeks.forEach((week) => {
       if (week.getBoundingClientRect().top <= limit) current = week;
@@ -569,16 +568,10 @@
     return current.dataset.week || '';
   }
 
-  function calendarPinHeight(scroller) {
-    const bar = scroller.querySelector('.gcal-dowbar');
-    const dates = scroller.querySelector('.gcal-dates');
-    return (bar ? bar.offsetHeight : 0) + (dates ? dates.offsetHeight : 0);
-  }
-
   function scrollWeekIntoView(scroller, sunday) {
     const el = scroller.querySelector(`.gcal-week[data-week="${sunday}"]`);
     if (!el) return false;
-    scroller.scrollTop += scrollAnchor(scroller, el) - calendarPinHeight(scroller);
+    scroller.scrollTop += scrollAnchor(scroller, el);
     return true;
   }
 
@@ -618,10 +611,7 @@
     const event = [...col.querySelectorAll('.gcal-event')].find((button) => button.dataset.time === state.openedAt);
     if (!event) return false;
     const top = event.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
-    const bar = scroller.querySelector('.gcal-dowbar');
-    const dates = scroller.querySelector('.gcal-dates');
-    const sticky = (bar ? bar.offsetHeight : 0) + (dates ? dates.offsetHeight : 0);
-    scroller.scrollTop = Math.max(0, top - sticky - 8);
+    scroller.scrollTop = Math.max(0, top - 8);
     state.openedOn = '';
     state.openedAt = '';
     return true;
@@ -658,10 +648,10 @@
       </section>`;
     }).join('');
     const pinStart = sundayOf(state.visibleWeek || state.focusDate || state.weekStart || today);
-    view.innerHTML = `<div class="gcal" id="gcal">
+    view.innerHTML = `<div class="gcal-frame" id="gcalFrame">
       <div class="gcal-dowbar">${names.map((name) => `<span>${name}</span>`).join('')}</div>
       <div class="gcal-dates" id="gcalDates">${dateHeads(pinStart)}</div>
-      ${weeks}
+      <div class="gcal" id="gcal">${weeks}</div>
     </div>`;
     const scroller = document.getElementById('gcal');
     if (!scroller) return;
@@ -731,11 +721,9 @@
   }
 
   function layoutCalendar() {
-    const scroller = document.getElementById('gcal');
-    if (!scroller) return;
-    const bar = scroller.querySelector('.gcal-dowbar');
-    if (bar) scroller.style.setProperty('--dow-h', `${bar.offsetHeight}px`);
-    scroller.classList.toggle('gcal-narrow', scroller.clientWidth / 7 < 104);
+    const frame = document.getElementById('gcalFrame');
+    if (!frame) return;
+    frame.classList.toggle('gcal-narrow', frame.clientWidth / 7 < 104);
   }
 
   window.addEventListener('resize', () => {
