@@ -143,6 +143,27 @@
     .choices { display: flex; flex-wrap: wrap; gap: 8px; }
     .choice { min-height: 44px; max-width: 100%; border-radius: 999px; border: 1px solid #d6d3d1; background: #fff; padding: 8px 12px; font-weight: 700; overflow-wrap: anywhere; }
     .choice[aria-pressed="true"] { background: var(--green); color: #fff; border-color: var(--green); }
+    .form-sections { display: flex; flex-direction: column; gap: 10px; }
+    .form-section { border-radius: 16px; padding: 12px; color: var(--ink); }
+    .form-section h3 { margin: 0 0 8px; font-size: 0.98rem; }
+    .form-section .hint { margin: 0 0 8px; }
+    .tone-property { background: #e7f6ef; }
+    .tone-date { background: #e7f0fb; }
+    .tone-start { background: #fff3df; }
+    .tone-expected { background: #f3e9fb; }
+    .tone-cleaners { background: #e5f7f6; }
+    .tone-repeat { background: #fdecd8; }
+    .tone-note { background: #f3f1ee; }
+    .wheel-pair { display: flex; justify-content: center; gap: 18px; margin-top: 10px; }
+    .wheel { width: 88px; }
+    .wheel-caption { display: block; text-align: center; font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #57534e; margin-bottom: 4px; }
+    .wheel-frame { position: relative; }
+    .wheel-col { height: 132px; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; }
+    .wheel-col::-webkit-scrollbar { display: none; }
+    .wheel-pad, .wheel-item { height: 44px; scroll-snap-align: center; }
+    .wheel-item { display: grid; place-items: center; width: 100%; border: 0; background: transparent; font-size: 1.25rem; font-weight: 800; color: #a8a29e; }
+    .wheel-item.on { color: var(--ink); }
+    .wheel-lens { position: absolute; left: 0; right: 0; top: 44px; height: 44px; border-radius: 12px; background: rgba(255,255,255,.78); border: 1px solid rgba(28,25,23,.1); pointer-events: none; }
     .pick { width: 100%; text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 14px; padding: 10px 12px; margin-top: 8px; }
     .pick strong, .pick span { display: block; }
     .pick.on { border-color: var(--green); background: #f0fdf8; }
@@ -231,7 +252,8 @@
     .code-box { background: #f0fdf8; border: 1px solid #bbf7d0; border-radius: 16px; padding: 14px; margin: 12px 0; }
     .code-box span { color: var(--muted); font-size: 13px; font-weight: 800; text-transform: uppercase; }
     .code-box strong { display: block; font-size: 32px; letter-spacing: .04em; margin: 4px 0 8px; word-break: break-word; }
-    .toast { position: fixed; left: 50%; bottom: calc(48px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 30000; width: min(460px, calc(100% - 24px)); background: #1c1917; color: #fff; padding: 12px 14px; border-radius: 14px; text-align: center; }
+    .toast { position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 30000; width: min(460px, calc(100% - 24px)); background: #1c1917; color: #fff; padding: 12px 14px; border-radius: 14px; text-align: center; }
+    .form-alert { margin: 0 0 10px; background: #7f1d1d; color: #fff; border-radius: 12px; padding: 10px 12px; font-weight: 800; }
     .bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; pointer-events: none; padding: 0 0 calc(8px + env(safe-area-inset-bottom)); }
     .bottom-nav.open { padding-bottom: 0; }
     .bottom-backdrop { position: fixed; inset: 0; z-index: -1; border: 0; background: rgba(28, 25, 23, .28); pointer-events: auto; }
@@ -246,7 +268,7 @@
       body { padding-bottom: 24px; }
       .tabs { display: flex; }
       .bottom-nav { display: none !important; }
-      .toast { bottom: 24px; }
+      .toast { top: 16px; }
       .tabs button { min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 1px solid #d6d3d1; background: #fff; font-weight: 800; }
       .tabs button.on { background: var(--green); color: #fff; border-color: var(--green); }
     }
@@ -320,6 +342,6 @@
     </div>
   </div>
   <div id="toast" class="toast" hidden></div>
-  <script src="/js/elite-tasks.js?v=81"></script>
+  <script src="/js/elite-tasks.js?v=83"></script>
 </body>
 </html>

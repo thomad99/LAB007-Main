@@ -11,7 +11,8 @@
     every4: 'Every 4 weeks'
   };
   const TIMES = ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'];
-  const DURATIONS = [60, 90, 120, 150, 180, 240];
+  const REPEAT_CHOICES = [['once', 'One Time'], ['weekly', 'Weekly'], ['biweekly', '2 Weeks']];
+  const HOUR_CHOICES = [1, 2, 3, 4, 5, 6, 7].map((hours) => [String(hours * 60), `${hours}h`]);
 
   const openedVisit = linkedVisit();
   const state = {
@@ -156,9 +157,7 @@
 
   function suggestRecurrence(frequency) {
     const text = String(frequency || '').toLowerCase().replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
-    if (text.includes('bi')) return 'biweekly';
-    if (text.includes('3')) return 'every3';
-    if (text.includes('month') || text.includes('4 week')) return 'every4';
+    if (text.includes('bi') || text.includes('2 week') || text.includes('two week')) return 'biweekly';
     if (text.includes('week')) return 'weekly';
     return 'once';
   }
@@ -182,6 +181,26 @@
 
   let toastTimer;
   function toast(message) {
+    const sheet = document.getElementById('sheet');
+    const form = sheet && !sheet.hidden ? sheet.querySelector('form') : null;
+    const actions = form && Array.from(form.children).find((node) => node.classList && node.classList.contains('stack'));
+    if (form && actions) {
+      let alert = form.querySelector('.form-alert');
+      if (!alert) {
+        alert = document.createElement('p');
+        alert.className = 'form-alert';
+        alert.setAttribute('role', 'alert');
+        actions.before(alert);
+      }
+      alert.textContent = message;
+      alert.hidden = false;
+      const fixed = document.getElementById('toast');
+      if (fixed) fixed.hidden = true;
+      actions.scrollIntoView({ block: 'end' });
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { alert.hidden = true; }, 4600);
+      return;
+    }
     const el = document.getElementById('toast');
     el.textContent = message;
     el.hidden = false;
@@ -940,40 +959,45 @@
       weeksAhead: 26,
       visitNote: ''
     }));
+    prepareJobForm();
   }
 
   function openEdit(job) {
     state.staffPicked = true;
     state.recurrencePicked = true;
     openSheet(jobForm({ mode: 'edit', ...job }));
+    prepareJobForm();
     if (job.propertyId) pickProperty(job.propertyId);
+  }
+
+  function formSection(tone, title, body) {
+    return `<section class="form-section ${tone}"><h3>${esc(title)}</h3>${body}</section>`;
+  }
+
+  function repeatChoices(current) {
+    const choices = REPEAT_CHOICES.slice();
+    if (current && !choices.some(([value]) => value === current)) choices.push([current, REC[current] || current]);
+    return choices;
+  }
+
+  function wheelColumn(kind, max, selected) {
+    const caption = kind === 'hours' ? 'Hours' : 'Minutes';
+    const items = Array.from({ length: max + 1 }, (_, n) =>
+      `<button type="button" class="wheel-item${n === selected ? ' on' : ''}" data-action="pick-wheel" data-wheel="${kind}" data-value="${n}">${n}</button>`
+    ).join('');
+    return `<div class="wheel"><span class="wheel-caption">${caption}</span><div class="wheel-frame"><div class="wheel-col" data-wheel="${kind}"><div class="wheel-pad"></div>${items}<div class="wheel-pad"></div></div><div class="wheel-lens"></div></div></div>`;
   }
 
   function jobForm(job) {
     const editing = job.mode === 'edit';
     const chosen = jobStaffIds(job);
-    return `<form id="jobForm" data-mode="${editing ? 'edit' : 'create'}" data-id="${esc(job.id || '')}">
-      ${sheetHead(editing ? 'Edit clean' : 'Add a clean')}
-      <input type="hidden" name="propertyId" value="${esc(job.propertyId || '')}">
-      <input type="hidden" name="staffIds" value="${esc(chosen.join(','))}">
-      <input type="hidden" name="recurrence" value="${esc(job.recurrence || 'once')}">
-      <label id="propertySearchLabel">Property
-        <input id="propertySearch" type="search" placeholder="Search customers" autocomplete="off">
-      </label>
-      <div id="propertyChosen"><p class="hint">Search an existing customer.</p></div>
-      <div id="propertyResults"></div>
-      <label>Date<input name="date" type="date" required value="${esc(job.date || '')}"></label>
-      <label>Start time</label>
-      ${choiceButtons('time', TIMES.map((time) => [time, formatTime(time)]), job.startTime || '10:00')}
-      <input name="startTime" type="time" required value="${esc(job.startTime || '10:00')}" style="margin-top:8px">
-      <label>Expected time</label>
-      <input type="hidden" name="deepClean" value="${job.deepClean ? '1' : '0'}">
-      ${choiceButtons('duration', DURATIONS.map((mins) => [String(mins), formatDuration(mins)]).concat([['deep', 'Deep clean']]), job.deepClean ? 'deep' : String(job.durationMinutes || 120))}
-      <input name="durationMinutes" type="number" min="15" max="480" step="15" required value="${esc(job.durationMinutes || 120)}" style="margin-top:8px">
-      <label>Cleaners</label>
-      <p class="hint">Select each cleaner on this clean.</p>
-      ${staffButtons(chosen)}
-      ${editing ? '' : `<label>Repeat</label>${choiceButtons('recurrence', Object.entries(REC), job.recurrence || 'once')}
+    const minutes = Math.max(0, Number(job.durationMinutes) || 120);
+    const hoursPart = Math.min(8, Math.floor(minutes / 60));
+    const minutePart = hoursPart >= 8 ? 0 : minutes % 60;
+    const matchedHour = minutePart === 0 && hoursPart >= 1 && hoursPart <= 7 ? String(hoursPart * 60) : '';
+    const repeat = editing
+      ? `<p>${esc(REC[job.recurrence] || 'One Time')}</p>`
+      : `${choiceButtons('recurrence', repeatChoices(job.recurrence), job.recurrence || 'once')}
         <div id="aheadBox" ${job.recurrence && job.recurrence !== 'once' ? '' : 'hidden'}>
           <label>Schedule ahead
             <select name="weeksAhead">
@@ -984,14 +1008,121 @@
             </select>
           </label>
           <p class="hint">Acknowledging one visit covers every visit on this schedule with the same cleaner. A swapped cleaner acknowledges their own visits.</p>
-        </div>`}
-      <label>Note for this visit<textarea name="visitNote" maxlength="500" placeholder="Side door, bring supplies, extra oven...">${esc(job.visitNote || '')}</textarea></label>
-      ${editing ? '<p class="hint">Changing the time, cleaner, or property asks them to acknowledge again.</p>' : ''}
+        </div>`;
+    return `<form id="jobForm" data-mode="${editing ? 'edit' : 'create'}" data-id="${esc(job.id || '')}" data-original-minutes="${minutes}" data-original-deep="${job.deepClean ? '1' : '0'}">
+      ${sheetHead(editing ? 'Edit clean' : 'Add a clean')}
+      <input type="hidden" name="propertyId" value="${esc(job.propertyId || '')}">
+      <input type="hidden" name="staffIds" value="${esc(chosen.join(','))}">
+      <input type="hidden" name="recurrence" value="${esc(job.recurrence || 'once')}">
+      <input type="hidden" name="durationMinutes" value="${minutes}">
+      <input type="hidden" name="deepClean" value="${job.deepClean ? '1' : '0'}">
+      <div class="form-sections">
+        ${formSection('tone-property', 'Property', `
+          <label id="propertySearchLabel">Find a property
+            <input id="propertySearch" type="search" placeholder="Search customers" autocomplete="off">
+          </label>
+          <div id="propertyChosen"><p class="hint">Search an existing customer.</p></div>
+          <div id="propertyResults"></div>`)}
+        ${formSection('tone-date', 'Date', `<label>Date<input name="date" type="date" required value="${esc(job.date || '')}"></label>`)}
+        ${formSection('tone-start', 'Start time', `
+          ${choiceButtons('time', TIMES.map((time) => [time, formatTime(time)]), job.startTime || '10:00')}
+          <input name="startTime" type="time" required value="${esc(job.startTime || '10:00')}" style="margin-top:8px">`)}
+        ${formSection('tone-expected', 'Expected clean time', `
+          ${choiceButtons('duration', HOUR_CHOICES, matchedHour)}
+          <div class="wheel-pair">${wheelColumn('hours', 8, hoursPart)}${wheelColumn('minutes', 59, minutePart)}</div>`)}
+        ${formSection('tone-cleaners', 'Cleaners', `
+          <p class="hint">Select each cleaner on this clean.</p>
+          ${staffButtons(chosen)}`)}
+        ${formSection('tone-repeat', 'Repeat', repeat)}
+        ${formSection('tone-note', 'Note', `<label>Note for this visit<textarea name="visitNote" maxlength="500" placeholder="Side door, bring supplies, extra oven...">${esc(job.visitNote || '')}</textarea></label>
+          ${editing ? '<p class="hint">Changing the time, cleaner, or property asks them to acknowledge again.</p>' : ''}`)}
+      </div>
       <div class="stack" style="margin-top:14px">
         <button class="btn primary" type="submit" data-apply="one">${editing ? 'Save this visit' : 'Book cleans'}</button>
         ${editing && job.seriesId ? '<button class="btn ghost" type="submit" data-apply="future">Save this and future visits</button>' : ''}
       </div>
     </form>`;
+  }
+
+  let wheelLock = false;
+
+  function prepareJobForm() {
+    const form = document.getElementById('jobForm');
+    if (!form) return;
+    form.querySelectorAll('.wheel-col').forEach((col) => {
+      let timer;
+      col.addEventListener('scroll', () => {
+        if (wheelLock) return;
+        clearTimeout(timer);
+        timer = setTimeout(() => settleWheel(form, col), 80);
+      }, { passive: true });
+    });
+    alignWheels(form);
+  }
+
+  function alignWheels(form) {
+    wheelLock = true;
+    form.querySelectorAll('.wheel-col').forEach((col) => {
+      const selected = col.querySelector('.wheel-item.on');
+      const pad = col.querySelector('.wheel-pad');
+      if (selected) col.scrollTop = selected.offsetTop - (pad ? pad.offsetHeight : 0);
+    });
+    requestAnimationFrame(() => { wheelLock = false; });
+  }
+
+  function settleWheel(form, col) {
+    const mid = col.scrollTop + col.clientHeight / 2;
+    let best = null;
+    let bestDist = Infinity;
+    col.querySelectorAll('.wheel-item').forEach((item) => {
+      const center = item.offsetTop + item.offsetHeight / 2;
+      const dist = Math.abs(center - mid);
+      if (dist < bestDist) {
+        best = item;
+        bestDist = dist;
+      }
+    });
+    if (!best || best.classList.contains('on')) return;
+    col.querySelectorAll('.wheel-item').forEach((item) => item.classList.toggle('on', item === best));
+    if (col.dataset.wheel === 'hours' && best.dataset.value === '8') markWheelValue(form, 'minutes', 0);
+    applyWheel(form);
+  }
+
+  function markWheelValue(form, kind, value) {
+    const col = form.querySelector(`.wheel-col[data-wheel="${kind}"]`);
+    if (!col) return;
+    col.querySelectorAll('.wheel-item').forEach((item) => item.classList.toggle('on', Number(item.dataset.value) === value));
+  }
+
+  function markWheel(form, total) {
+    const capped = Math.max(0, Math.min(480, Number(total) || 0));
+    const hours = Math.min(8, Math.floor(capped / 60));
+    const minutes = hours >= 8 ? 0 : capped % 60;
+    markWheelValue(form, 'hours', hours);
+    markWheelValue(form, 'minutes', minutes);
+    alignWheels(form);
+  }
+
+  function syncDeep(form) {
+    const total = Number(form.elements.namedItem('durationMinutes').value);
+    const original = Number(form.dataset.originalMinutes || 0);
+    form.elements.namedItem('deepClean').value = form.dataset.originalDeep === '1' && total === original ? '1' : '0';
+  }
+
+  function applyWheel(form) {
+    const hourItem = form.querySelector('.wheel-col[data-wheel="hours"] .wheel-item.on');
+    const minuteItem = form.querySelector('.wheel-col[data-wheel="minutes"] .wheel-item.on');
+    let hours = hourItem ? Number(hourItem.dataset.value) : 0;
+    let minutes = minuteItem ? Number(minuteItem.dataset.value) : 0;
+    if (hours >= 8) {
+      hours = 8;
+      minutes = 0;
+      markWheelValue(form, 'minutes', 0);
+    }
+    const total = hours * 60 + minutes;
+    form.elements.namedItem('durationMinutes').value = String(total);
+    setChoice(form, 'duration', hours >= 1 && hours <= 7 && minutes === 0 ? String(total) : '');
+    syncDeep(form);
   }
 
   let openVisit = 0;
@@ -1602,17 +1733,21 @@
     if (!body.propertyId) return toast('Choose a property.');
     if (!body.staffIds.length) return toast('Choose a cleaner.');
     if (!body.date || !body.startTime) return toast('Choose a date and start time.');
+    if (!Number.isInteger(body.durationMinutes) || body.durationMinutes < 15 || body.durationMinutes > 480) {
+      return toast('Choose an expected time from 15 minutes to 8 hours.');
+    }
     let created = null;
+    let note = '';
     try {
       if (form.dataset.mode === 'edit') {
         const result = await api(`/api/elite-tasks/jobs/${encodeURIComponent(form.dataset.id)}`, { method: 'PATCH', body: JSON.stringify(body) });
-        toast(`${applyTo === 'future' ? 'Updated this visit and the future visits.' : 'Visit updated.'}${mailNote(result)}`);
+        note = `${applyTo === 'future' ? 'Updated this visit and the future visits.' : 'Visit updated.'}${mailNote(result)}`;
       } else {
         body.recurrence = form.elements.namedItem('recurrence').value || 'once';
         body.weeksAhead = Number((form.elements.namedItem('weeksAhead') || {}).value || 26);
         const result = await api('/api/elite-tasks/jobs', { method: 'POST', body: JSON.stringify(body) });
         const noun = result.count === 1 ? 'clean' : 'cleans';
-        toast(`Booked ${result.count} ${noun} through ${prettyDate(result.lastDate)}.${mailNote(result)}`);
+        note = `Booked ${result.count} ${noun} through ${prettyDate(result.lastDate)}.${mailNote(result)}`;
         created = { from: result.firstDate || body.date, to: result.lastDate || body.date };
       }
     } catch (err) {
@@ -1623,6 +1758,7 @@
       throw err;
     }
     closeSheet();
+    if (note) toast(note);
     if (created) showBooked(created.from, created.to);
     await loadWeek(created ? {} : { keepScroll: true });
   }
@@ -1760,11 +1896,24 @@
       }
       if (target.dataset.group === 'time') form.elements.namedItem('startTime').value = target.dataset.value;
       if (target.dataset.group === 'duration') {
-        const deep = target.dataset.value === 'deep';
-        form.elements.namedItem('deepClean').value = deep ? '1' : '0';
-        if (deep) form.elements.namedItem('durationMinutes').value = '360';
-        else form.elements.namedItem('durationMinutes').value = target.dataset.value;
+        const total = Number(target.dataset.value);
+        form.elements.namedItem('durationMinutes').value = String(total);
+        markWheel(form, total);
+        syncDeep(form);
       }
+      return;
+    }
+    if (action === 'pick-wheel') {
+      const form = target.closest('#jobForm');
+      const col = target.closest('.wheel-col');
+      if (!form || !col) return;
+      col.querySelectorAll('.wheel-item').forEach((item) => item.classList.toggle('on', item === target));
+      const pad = col.querySelector('.wheel-pad');
+      wheelLock = true;
+      col.scrollTop = target.offsetTop - (pad ? pad.offsetHeight : 0);
+      requestAnimationFrame(() => { wheelLock = false; });
+      if (col.dataset.wheel === 'hours' && target.dataset.value === '8') markWheelValue(form, 'minutes', 0);
+      applyWheel(form);
       return;
     }
     if (action === 'pick-property') return pickProperty(target.dataset.id);
@@ -1999,10 +2148,6 @@
     const form = event.target.closest('#jobForm');
     if (!form) return;
     if (event.target.name === 'startTime') setChoice(form, 'time', event.target.value);
-    if (event.target.name === 'durationMinutes') {
-      const deep = form.elements.namedItem('deepClean').value === '1';
-      setChoice(form, 'duration', deep ? 'deep' : event.target.value);
-    }
   });
 
   document.addEventListener('submit', (event) => {
