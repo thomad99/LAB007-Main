@@ -1701,13 +1701,7 @@
       guard(() => loadWeek());
       return;
     }
-    if (action === 'add') {
-      const today = todayISO();
-      const start = sundayOf(state.visibleWeek || state.weekStart || today);
-      const end = addDays(start, 6);
-      const date = target.dataset.date || (today >= start && today <= end ? today : start);
-      return openAdd(date);
-    }
+    if (action === 'add') return openAdd(target.dataset.date || todayISO());
     if (action === 'open-job') return openJob(target.dataset.id);
     if (action === 'edit-job') {
       const job = ((state.data && state.data.jobs) || []).find((item) => item.id === target.dataset.id);
