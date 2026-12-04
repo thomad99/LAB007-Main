@@ -579,7 +579,7 @@
     const today = todayISO();
     return Array.from({ length: 7 }, (_, index) => addDays(start, index)).map((date) => {
       const parts = dateParts(date);
-      const showMonth = parts.getDate() === 1 || weekdayIndex(date) === 0;
+      const showMonth = parts.getDate() === 1;
       return `<div class="gcal-dayhead ${date === today ? 'today' : ''}" data-date="${date}">
         <span class="gcal-mon">${showMonth ? MONTHS[parts.getMonth()] : ''}</span>
         <span class="gcal-dom ${date === today ? 'today' : ''}">${parts.getDate()}</span>
@@ -593,8 +593,6 @@
     if (!id || id === state.visibleWeek) return;
     state.visibleWeek = id;
     state.weekStart = id;
-    const dates = document.getElementById('gcalDates');
-    if (dates) dates.innerHTML = dateHeads(id);
     const label = document.getElementById('weekLabel');
     if (label) label.textContent = shortWeekLabel(id);
     const summary = document.getElementById('weekSummary');
@@ -637,6 +635,7 @@
     const weeks = weekStarts().map((start) => {
       const days = Array.from({ length: 7 }, (_, index) => addDays(start, index));
       return `<section class="gcal-week" data-week="${start}">
+        <div class="gcal-dates">${dateHeads(start)}</div>
         <div class="gcal-body">
           ${days.map((date) => {
             const dayJobs = byDate.get(date) || [];
@@ -647,10 +646,8 @@
         </div>
       </section>`;
     }).join('');
-    const pinStart = sundayOf(state.visibleWeek || state.focusDate || state.weekStart || today);
     view.innerHTML = `<div class="gcal-frame" id="gcalFrame">
       <div class="gcal-dowbar">${names.map((name) => `<span>${name}</span>`).join('')}</div>
-      <div class="gcal-dates" id="gcalDates">${dateHeads(pinStart)}</div>
       <div class="gcal" id="gcal">${weeks}</div>
     </div>`;
     const scroller = document.getElementById('gcal');

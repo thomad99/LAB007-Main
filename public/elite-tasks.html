@@ -65,12 +65,12 @@
     .chip { flex: 0 0 auto; min-height: 32px; border-radius: 999px; border: 1px solid #d6d3d1; background: #fff; padding: 4px 10px; font-size: 13px; font-weight: 750; }
     .chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
     .gcal-frame { display: flex; flex-direction: column; min-height: 220px; max-height: calc(100dvh - 180px); background: #fff; border: 1px solid #dadce0; border-radius: 12px; overflow: hidden; }
-    .gcal { flex: 1 1 0; min-height: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; background: #fff; }
+    .gcal { flex: 1 1 0; min-height: 0; overflow-x: hidden; overflow-y: scroll; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; background: #fff; }
     .gcal-dowbar, .gcal-dates, .gcal-body { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); width: 100%; }
     .gcal-dowbar { flex: 0 0 auto; align-items: center; background: #fff; border-bottom: 1px solid #dadce0; text-align: center; padding: 6px 0 4px; }
     .gcal-dowbar span { color: #70757a; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
     .gcal-week { border-bottom: 1px solid #e8eaed; }
-    .gcal-dates { flex: 0 0 auto; background: #fff; border-bottom: 1px solid #f1f3f4; }
+    .gcal-dates { background: #fff; border-bottom: 1px solid #f1f3f4; }
     .gcal-dayhead { position: relative; text-align: center; padding: 3px 2px 5px; min-width: 0; }
     .gcal-mon { display: block; height: 12px; color: #70757a; font-size: 10px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
     .gcal-dom { width: 28px; height: 28px; margin: 1px auto 0; border-radius: 50%; display: grid; place-items: center; font-size: 15px; font-weight: 650; }
@@ -320,6 +320,6 @@
     </div>
   </div>
   <div id="toast" class="toast" hidden></div>
-  <script src="/js/elite-tasks.js?v=77"></script>
+  <script src="/js/elite-tasks.js?v=78"></script>
 </body>
 </html>
