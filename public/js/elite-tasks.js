@@ -10,7 +10,7 @@
     every3: 'Every 3 weeks',
     every4: 'Every 4 weeks'
   };
-  const TIMES = ['10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'];
+  const TIMES = ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'];
   const DURATIONS = [60, 90, 120, 150, 180, 240];
 
   const openedVisit = linkedVisit();
@@ -965,7 +965,7 @@
       <label>Date<input name="date" type="date" required value="${esc(job.date || '')}"></label>
       <label>Start time</label>
       ${choiceButtons('time', TIMES.map((time) => [time, formatTime(time)]), job.startTime || '10:00')}
-      <input name="startTime" type="time" min="10:00" required value="${esc(job.startTime || '10:00')}" style="margin-top:8px">
+      <input name="startTime" type="time" required value="${esc(job.startTime || '10:00')}" style="margin-top:8px">
       <label>Expected time</label>
       <input type="hidden" name="deepClean" value="${job.deepClean ? '1' : '0'}">
       ${choiceButtons('duration', DURATIONS.map((mins) => [String(mins), formatDuration(mins)]).concat([['deep', 'Deep clean']]), job.deepClean ? 'deep' : String(job.durationMinutes || 120))}
@@ -1602,7 +1602,6 @@
     if (!body.propertyId) return toast('Choose a property.');
     if (!body.staffIds.length) return toast('Choose a cleaner.');
     if (!body.date || !body.startTime) return toast('Choose a date and start time.');
-    if (minutesOf(body.startTime) < 10 * 60) return toast('The earliest start time is 10:00 AM.');
     let created = null;
     try {
       if (form.dataset.mode === 'edit') {

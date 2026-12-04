@@ -91,15 +91,27 @@ async function testStore() {
     alertTime: '08:00'
   });
   assert.strictEqual(created.count, 4);
-  await assert.rejects(() => store.createJobs({
+  const early = await store.createJobs({
     property: { id: '85', clientId: '#85', name: 'Tracy', address: 'Siesta' },
     staffId: sarah.id,
-    date: '2026-11-16',
+    date: '2026-11-15',
     startTime: '09:30',
     durationMinutes: 120,
     recurrence: 'once',
     weeksAhead: 1
-  }), /10:00 AM/);
+  });
+  assert.strictEqual(early.count, 1);
+  const morning = await store.snapshot({ from: '2026-11-15', to: '2026-11-15', today: '2026-11-16' });
+  assert.strictEqual(morning.jobs[0].startTime, '09:30');
+  await assert.rejects(() => store.createJobs({
+    property: { id: '85', clientId: '#85', name: 'Tracy', address: 'Siesta' },
+    staffId: sarah.id,
+    date: '2026-11-19',
+    startTime: '25:00',
+    durationMinutes: 120,
+    recurrence: 'once',
+    weeksAhead: 1
+  }), /start time/);
   await store.createJobs({
     property: { id: '85', clientId: '#85', name: 'Tracy', address: 'Siesta' },
     staffId: sarah.id,
