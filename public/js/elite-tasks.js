@@ -469,16 +469,6 @@
 
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-  function shortWeekLabel(start) {
-    const end = addDays(start, 6);
-    const a = dateParts(start);
-    const b = dateParts(end);
-    if (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()) {
-      return `${MONTHS[a.getMonth()]} ${a.getDate()} – ${b.getDate()}`;
-    }
-    return `${MONTHS[a.getMonth()]} ${a.getDate()} – ${MONTHS[b.getMonth()]} ${b.getDate()}`;
-  }
-
   function weekSummary(start) {
     const end = addDays(start, 6);
     const jobs = visibleJobs().filter((job) => job.date >= start && job.date <= end);
@@ -503,7 +493,6 @@
       <div class="weekbar">
         <div class="week-nav">
           <button type="button" class="btn ghost" data-action="this-week">Today</button>
-          <strong id="weekLabel">${esc(shortWeekLabel(start))}</strong>
           <span id="weekSummary" class="${summary.className}">${esc(summary.text)}</span>
           <button type="button" class="btn ghost icon-btn" data-action="open-settings" aria-label="Settings">${sliderIcon}</button>
         </div>
@@ -593,8 +582,6 @@
     if (!id || id === state.visibleWeek) return;
     state.visibleWeek = id;
     state.weekStart = id;
-    const label = document.getElementById('weekLabel');
-    if (label) label.textContent = shortWeekLabel(id);
     const summary = document.getElementById('weekSummary');
     if (!summary) return;
     const info = weekSummary(id);
