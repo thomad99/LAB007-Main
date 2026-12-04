@@ -55,7 +55,6 @@
     .week-nav .icon-btn { min-width: 40px; padding: 6px; }
     .week-nav svg { width: 20px; height: 20px; display: block; }
     .week-nav strong { flex: 0 1 auto; min-width: 0; font-size: 0.98rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .week-nav .summary { flex: 0 1 auto; min-width: 0; margin-left: 4px; text-align: left; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .week-nav .icon-btn { margin-left: auto; }
     .week-arrow { min-height: 44px; min-width: 48px; }
     .filter-dock { margin: 0 0 6px; }
@@ -73,11 +72,11 @@
     .gcal-dates { background: #fff; border-bottom: 1px solid #f1f3f4; }
     .gcal-dayhead { position: relative; text-align: center; padding: 3px 2px 5px; min-width: 0; }
     .gcal-mon { display: block; height: 12px; color: #70757a; font-size: 10px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
-    .gcal-dom { width: 28px; height: 28px; margin: 1px auto 0; border-radius: 50%; display: grid; place-items: center; font-size: 15px; font-weight: 650; }
+    .gcal-dom { width: 34px; height: 34px; margin: 1px auto 0; border-radius: 50%; display: grid; place-items: center; font-size: 18px; font-weight: 650; }
     .gcal-dayhead.today .gcal-dow, .gcal-dayhead.today .gcal-dom { color: var(--green); }
     .gcal-dom.today { background: var(--green); color: #fff !important; font-weight: 700; }
-    .gcal-plus { position: absolute; top: 2px; right: 1px; width: 16px; height: 16px; border: 1px solid #dadce0; border-radius: 50%; background: #fff; color: var(--green); font-size: 12px; font-weight: 800; line-height: 1; padding: 0; }
     .gcal-col { display: flex; flex-direction: column; gap: 4px; min-height: 72px; padding: 4px 3px 6px; border-left: 1px solid #e8eaed; }
+    .gcal-col[data-action="add"] { cursor: pointer; }
     .gcal-col.today { background-color: #f6fbf9; }
     .gcal-event { display: flex; flex-direction: column; justify-content: flex-start; gap: 1px; flex: 0 0 auto; width: 100%; height: 52px; overflow: hidden; border: 0; border-radius: 6px; padding: 4px 6px; text-align: left; line-height: 1.15; font-size: 12px; font-weight: 700; }
     .gcal-event.scheduled { background: #fecaca; color: #7f1d1d; }
@@ -89,8 +88,7 @@
     .gcal-frame.gcal-narrow .gcal-event span { -webkit-line-clamp: 2; }
     .gcal-frame.gcal-narrow .gcal-event span + span { -webkit-line-clamp: 1; }
     .gcal-frame.gcal-narrow .gcal-dowbar span { font-size: 10px; letter-spacing: 0; }
-    .gcal-frame.gcal-narrow .gcal-dom { width: 24px; height: 24px; font-size: 13px; }
-    .gcal-frame.gcal-narrow .gcal-plus { width: 14px; height: 14px; font-size: 11px; }
+    .gcal-frame.gcal-narrow .gcal-dom { width: 29px; height: 29px; font-size: 16px; }
     .jobs { display: flex; flex-direction: column; gap: 8px; }
     .job { background: #fff; border: 1px solid var(--line); border-left-width: 6px; border-radius: 16px; overflow: hidden; }
     .job.scheduled { border-left-color: #ea580c; }
@@ -111,8 +109,6 @@
     .door strong { font-size: 18px; letter-spacing: .03em; }
     .unavail { background: #fff7ed; color: #9a3412; border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; }
     .unavail button { margin-top: 6px; }
-    .summary.warn { color: #9a3412; font-weight: 800; }
-    .summary.ok { color: #047857; font-weight: 800; }
     .clash { margin: 14px 0; background: #fff7ed; border: 1px solid #fdba74; border-radius: 14px; padding: 12px; }
     .clash p { margin: 0 0 8px; }
     .stack { display: flex; flex-direction: column; gap: 10px; }
@@ -216,6 +212,14 @@
     .visit-row strong, .visit-cleaner strong, .visit-pay strong { display: block; margin-top: 2px; }
     .visit-chip { min-height: 36px; border: 1px solid #e5e7eb; border-radius: 999px; background: #fff; padding: 6px 12px; font-weight: 750; text-decoration: none; color: inherit; display: inline-flex; align-items: center; gap: 6px; }
     .visit-section { margin: 18px 0 8px; font-size: 1.05rem; }
+    .visit .visit-section { margin: 26px 0 14px; color: #1c1917; font-weight: 800; }
+    .visit .visit-bill { gap: 12px; }
+    .visit .visit-tick { min-height: 60px; padding: 10px 14px; border-radius: 18px; background: #f3f4f6; border: 1px solid #e5e7eb; color: #1c1917; font-weight: 800; }
+    .visit .visit-tick .box { width: 22px; height: 22px; border-radius: 50%; background: #4b5563; border: 0; color: transparent; }
+    .visit .visit-tick .box::before { content: none; }
+    .visit .visit-tick.on { background: #eaf5ec; border-color: #86c59a; color: #14532d; }
+    .visit .visit-tick.on .box { background: transparent; border: 2px solid #15803d; color: #15803d; }
+    .visit .visit-tick.on .box::before { content: "✓"; font-size: 14px; line-height: 1; }
     .visit-step { width: 100%; display: flex; align-items: center; gap: 12px; border: 0; background: transparent; padding: 10px 2px; text-align: left; font-weight: 750; }
     .visit-step.scheduled { color: #7f1d1d; }
     .visit-step.acknowledged { color: #14532d; }
@@ -342,6 +346,6 @@
     </div>
   </div>
   <div id="toast" class="toast" hidden></div>
-  <script src="/js/elite-tasks.js?v=83"></script>
+  <script src="/js/elite-tasks.js?v=84"></script>
 </body>
 </html>

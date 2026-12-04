@@ -420,7 +420,8 @@
   }
 
   function people() {
-    const list = ((state.data && state.data.staff) || []).slice();
+    const staff = state.data && state.data.staff;
+    const list = Array.isArray(staff) ? staff.slice() : (staff && staff.id ? [staff] : []);
     return list.sort((a, b) => {
       const rank = (person) => firstName(person && person.name).toLowerCase() === 'petra' ? 0 : 1;
       return rank(a) - rank(b) || String(a.name || '').localeCompare(String(b.name || ''));
@@ -488,31 +489,17 @@
 
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-  function weekSummary(start) {
-    const end = addDays(start, 6);
-    const jobs = visibleJobs().filter((job) => job.date >= start && job.date <= end);
-    const waiting = jobs.filter((job) => job.status === 'scheduled').length;
-    const skipped = jobs.filter((job) => job.status === 'completed' && !job.acknowledgedAt).length;
-    if (!jobs.length) return { text: 'No cleans', className: 'summary hint' };
-    if (waiting) return { text: `${waiting} not acknowledged`, className: 'summary warn' };
-    if (skipped) return { text: `${skipped} completed without acknowledgement`, className: 'summary warn' };
-    return { text: 'All acknowledged', className: 'summary ok' };
-  }
-
   function renderToolbar() {
     if (state.screen !== 'week') {
       toolbar.innerHTML = '';
       return;
     }
-    const start = sundayOf(state.visibleWeek || state.weekStart || todayISO());
-    const summary = weekSummary(start);
     const filters = MODE === 'manager' ? renderFilters() : '';
     const sliderIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path><circle cx="15" cy="7" r="2.3" fill="currentColor"></circle><circle cx="9" cy="12" r="2.3" fill="currentColor"></circle><circle cx="14" cy="17" r="2.3" fill="currentColor"></circle></svg>';
     toolbar.innerHTML = `
       <div class="weekbar">
         <div class="week-nav">
           <button type="button" class="btn ghost" data-action="this-week">Today</button>
-          <span id="weekSummary" class="${summary.className}">${esc(summary.text)}</span>
           <button type="button" class="btn ghost icon-btn" data-action="open-settings" aria-label="Settings">${sliderIcon}</button>
         </div>
       </div>
@@ -591,7 +578,6 @@
       return `<div class="gcal-dayhead ${date === today ? 'today' : ''}" data-date="${date}">
         <span class="gcal-mon">${showMonth ? MONTHS[parts.getMonth()] : ''}</span>
         <span class="gcal-dom ${date === today ? 'today' : ''}">${parts.getDate()}</span>
-        ${MODE === 'manager' ? `<button type="button" class="gcal-plus" data-action="add" data-date="${date}" aria-label="Add a clean on ${esc(prettyDate(date))}">+</button>` : ''}
       </div>`;
     }).join('');
   }
@@ -601,11 +587,6 @@
     if (!id || id === state.visibleWeek) return;
     state.visibleWeek = id;
     state.weekStart = id;
-    const summary = document.getElementById('weekSummary');
-    if (!summary) return;
-    const info = weekSummary(id);
-    summary.textContent = info.text;
-    summary.className = info.className;
   }
 
   function scrollToLinkedVisit(scroller) {
@@ -645,7 +626,7 @@
         <div class="gcal-body">
           ${days.map((date) => {
             const dayJobs = byDate.get(date) || [];
-            return `<div class="gcal-col ${date === today ? 'today' : ''}" data-date="${date}">
+            return `<div class="gcal-col ${date === today ? 'today' : ''}" data-date="${date}"${MODE === 'manager' ? ' data-action="add"' : ''}>
               ${dayJobs.map((job) => renderEvent(job)).join('')}
             </div>`;
           }).join('')}
@@ -1023,7 +1004,7 @@
           </label>
           <div id="propertyChosen"><p class="hint">Search an existing customer.</p></div>
           <div id="propertyResults"></div>`)}
-        ${formSection('tone-date', 'Date', `<label>Date<input name="date" type="date" required value="${esc(job.date || '')}"></label>`)}
+        ${formSection('tone-date', 'Date', `<input name="date" type="date" required aria-label="Date" value="${esc(job.date || '')}">`)}
         ${formSection('tone-start', 'Start time', `
           ${choiceButtons('time', TIMES.map((time) => [time, formatTime(time)]), job.startTime || '10:00')}
           <input name="startTime" type="time" required value="${esc(job.startTime || '10:00')}" style="margin-top:8px">`)}
@@ -1034,7 +1015,7 @@
           <p class="hint">Select each cleaner on this clean.</p>
           ${staffButtons(chosen)}`)}
         ${formSection('tone-repeat', 'Repeat', repeat)}
-        ${formSection('tone-note', 'Note', `<label>Note for this visit<textarea name="visitNote" maxlength="500" placeholder="Side door, bring supplies, extra oven...">${esc(job.visitNote || '')}</textarea></label>
+        ${formSection('tone-note', 'Note', `<label>Note for this visit<textarea name="visitNote" maxlength="500">${esc(job.visitNote || '')}</textarea></label>
           ${editing ? '<p class="hint">Changing the time, cleaner, or property asks them to acknowledge again.</p>' : ''}`)}
       </div>
       <div class="stack" style="margin-top:14px">
