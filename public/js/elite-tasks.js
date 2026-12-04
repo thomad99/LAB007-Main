@@ -628,6 +628,7 @@
             const dayJobs = byDate.get(date) || [];
             return `<div class="gcal-col ${date === today ? 'today' : ''}" data-date="${date}"${MODE === 'manager' ? ' data-action="add"' : ''}>
               ${dayJobs.map((job) => renderEvent(job)).join('')}
+              ${MODE === 'manager' ? `<button type="button" class="gcal-add-slot" data-action="add" data-date="${date}" aria-label="Add clean on ${esc(date)}"></button>` : ''}
             </div>`;
           }).join('')}
         </div>
