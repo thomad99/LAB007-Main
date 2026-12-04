@@ -240,6 +240,10 @@
     .visit-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
     .visit-actions .visit-done { margin-top: 0; }
     .visit-done:disabled { background: #166534; opacity: 1; }
+    .visit-actions .visit-done:not(.visit-upload) { background: #fde8e8; color: #7f1d1d; border: 1px solid #f5c2c2; }
+    .visit-actions .visit-done:not(.visit-upload) .visit-ico { display: none; }
+    .visit-actions .visit-done:not(.visit-upload):disabled { background: #eaf5ec; color: #14532d; border-color: #86c59a; opacity: 1; }
+    .visit-actions .visit-done:not(.visit-upload):disabled .visit-ico { display: block; }
     .visit-upload { background: #fff; color: #111827; border: 1px solid #d6d3d1; }
     .visit-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .visit-photos button { border: 0; padding: 0; background: transparent; border-radius: 12px; overflow: hidden; }
