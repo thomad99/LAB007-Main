@@ -78,15 +78,14 @@
     .gcal-col { display: flex; flex-direction: column; gap: 4px; min-height: 72px; padding: 4px 3px 6px; border-left: 1px solid #e8eaed; }
     .gcal-col[data-action="add"] { cursor: pointer; }
     .gcal-col.today { background-color: #f6fbf9; }
-    .gcal-event { display: flex; flex-direction: column; justify-content: flex-start; gap: 1px; flex: 0 0 auto; width: 100%; height: 52px; overflow: hidden; border: 0; border-radius: 6px; padding: 4px 6px; text-align: left; line-height: 1.15; font-size: 12px; font-weight: 700; }
+    .gcal-event { display: flex; flex-direction: column; justify-content: center; gap: 0; flex: 0 0 auto; width: 100%; height: 38px; overflow: hidden; border: 0; border-radius: 6px; padding: 3px 6px; text-align: left; line-height: 16px; font-size: 12px; font-weight: 700; }
     .gcal-event.scheduled { background: #fecaca; color: #7f1d1d; }
     .gcal-event.acknowledged { background: #bbf7d0; color: #14532d; }
     .gcal-event.completed { background: #166534; color: #f0fdf4; }
-    .gcal-event span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; word-break: break-word; }
-    .gcal-event span + span { -webkit-line-clamp: 1; flex: 0 0 auto; font-weight: 650; }
-    .gcal-frame.gcal-narrow .gcal-event { height: 72px; font-size: 11px; padding: 4px 3px; }
-    .gcal-frame.gcal-narrow .gcal-event span { -webkit-line-clamp: 2; }
-    .gcal-frame.gcal-narrow .gcal-event span + span { -webkit-line-clamp: 1; }
+    .gcal-event span { display: block; flex: 0 0 16px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .gcal-event span + span { font-weight: 650; }
+    .gcal-frame.gcal-narrow .gcal-event { height: 32px; font-size: 10.5px; line-height: 13px; padding: 3px 3px; }
+    .gcal-frame.gcal-narrow .gcal-event span { flex-basis: 13px; }
     .gcal-frame.gcal-narrow .gcal-dowbar span { font-size: 10px; letter-spacing: 0; }
     .gcal-frame.gcal-narrow .gcal-dom { width: 29px; height: 29px; font-size: 16px; }
     .jobs { display: flex; flex-direction: column; gap: 8px; }
