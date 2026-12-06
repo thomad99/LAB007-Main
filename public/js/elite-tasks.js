@@ -1512,6 +1512,44 @@
     renderReports();
   }
 
+
+  async function downloadCsv(path, filename) {
+    const headers = {};
+    if (state.password) headers['x-elite-tasks-password'] = state.password;
+    let response;
+    try {
+      response = await fetch(path, { headers, cache: 'no-store' });
+    } catch {
+      const err = new Error('Can’t reach the server.');
+      err.status = 0;
+      throw err;
+    }
+    if (response.status === 401) {
+      localStorage.removeItem(PASS_KEY);
+      state.password = '';
+      const data = await response.json().catch(() => ({}));
+      showLogin(data.error || 'Sign in again.');
+      const err = new Error(data.error || 'Not signed in');
+      err.status = 401;
+      throw err;
+    }
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      const err = new Error(data.error || 'Could not export.');
+      err.status = response.status;
+      throw err;
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
   function renderReports() {
     if (window.matchMedia('(max-width: 799px)').matches) {
       view.innerHTML = '<p class="hint">Reports are for a larger screen.</p>';
@@ -1540,7 +1578,10 @@
       <td>${item.outstandingCount}</td>
       <td>${item.paid}</td>
     </tr>`).join('');
-    view.innerHTML = `${renderInvoiceReport()}<div class="report">
+    view.innerHTML = `<div class="report-export">
+      <button type="button" class="btn ghost" data-action="export-properties">Export properties CSV</button>
+      <button type="button" class="btn ghost" data-action="export-calendar">Export calendar CSV</button>
+    </div>${renderInvoiceReport()}<div class="report">
       <div class="week-nav">
         <button type="button" class="btn ghost week-arrow" data-action="report-prev" aria-label="Previous report week" ${week.start <= bounds.min ? 'disabled' : ''}>‹</button>
         <strong>${esc(weekLabel(week.start, week.end))}</strong>
@@ -2006,6 +2047,14 @@
     if (action === 'report-week') {
       state.reportWeek = target.dataset.start;
       renderReports();
+      return;
+    }
+    if (action === 'export-properties') {
+      guard(() => downloadCsv('/api/elite-tasks/export/properties.csv', 'elite-properties.csv'));
+      return;
+    }
+    if (action === 'export-calendar') {
+      guard(() => downloadCsv('/api/elite-tasks/export/calendar.csv', 'elite-calendar.csv'));
       return;
     }
     if (action === 'payment') {

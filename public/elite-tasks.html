@@ -171,6 +171,8 @@
     .report-kpi { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
     .report-kpi span { color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
     .report-kpi strong { display: block; margin-top: 4px; font-size: 2rem; }
+    .report-export { display: none; gap: 10px; flex-wrap: wrap; margin: 0 0 18px; }
+    .report-export .btn { min-height: 42px; padding: 8px 14px; }
     .invoice-report { margin-bottom: 28px; }
     .invoice-report h2, .report h2 { margin: 18px 0 8px; }
     .invoice-who { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -276,6 +278,7 @@
     @media (min-width: 800px) {
       body { padding-bottom: 24px; }
       .tabs { display: flex; }
+      .report-export { display: flex; }
       .bottom-nav { display: none !important; }
       .toast { top: 16px; }
       .tabs button { min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 1px solid #d6d3d1; background: #fff; font-weight: 800; }
