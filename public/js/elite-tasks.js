@@ -749,7 +749,7 @@
   function renderProperties() {
     const query = state.propertyQuery;
     view.innerHTML = `
-      <p class="hint">Property name and address are stored here. Door code and notes show when a booking is opened, and stay off the calendar.</p>
+      <p class="hint">Property name and address are stored here. Door code, payment, and notes show when a booking is opened, and stay off the calendar.</p>
       <label>Find a property
         <input id="propFilter" type="search" placeholder="Property or address" value="${esc(query)}">
       </label>
@@ -759,6 +759,7 @@
         <label>Property name<input name="name" type="text" maxlength="160" required placeholder="Property name"></label>
         <label>Address<textarea name="address" maxlength="1000" rows="3" required placeholder="Street, city, postal code"></textarea></label>
         <label>Door code<input name="doorCode" type="text" maxlength="80" autocomplete="off" placeholder="Optional"></label>
+        <label>Payment<input name="cleanerPay" type="text" maxlength="40" inputmode="decimal" autocomplete="off" placeholder="Amount paid to the cleaner"></label>
         <label>Notes<textarea name="notes" maxlength="4000" rows="3" placeholder="Optional"></textarea></label>
         <button class="btn primary block" type="submit">Add property</button>
       </form>`;
@@ -782,6 +783,7 @@
       <div class="detail-grid">
         <div class="detail-tile wide"><span class="tile-label">Address</span><strong class="pre">${property.address ? esc(property.address) : 'No address'}</strong></div>
         <div class="detail-tile code"><span class="tile-label">Door code</span><strong>${property.doorCode ? esc(property.doorCode) : 'Not set'}</strong></div>
+        <div class="detail-tile"><span class="tile-label">Payment</span><strong>${property.cleanerPay ? esc(property.cleanerPay) : 'Not set'}</strong></div>
         <div class="detail-tile"><span class="tile-label">Notes</span><strong class="pre">${property.notes ? esc(property.notes) : 'None'}</strong></div>
       </div>
       <div class="row-actions">
@@ -1147,6 +1149,7 @@
       clock: '<circle cx="12" cy="12" r="8"></circle><path d="M12 8v5l3 2"></path>',
       pin: '<path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"></path><circle cx="12" cy="10" r="2.2"></circle>',
       key: '<circle cx="8" cy="14" r="3"></circle><path d="M11 14h10l-2 2 2 2"></path>',
+      pay: '<rect x="3" y="6" width="18" height="12" rx="2"></rect><circle cx="12" cy="12" r="2.4"></circle><path d="M7 12h.01M17 12h.01"></path>',
       phone: '<path d="M8 5h3l1 4-2 1a12 12 0 0 0 5 5l1-2 4 1v3c0 1-1 2-2 2A15 15 0 0 1 5 7c0-1 1-2 2-2z"></path>',
       check: '<path d="M5 12l5 5L20 7"></path>',
       doc: '<path d="M7 3h7l5 5v13H7z"></path><path d="M14 3v5h5"></path>'
@@ -1220,6 +1223,10 @@
         ${visitIcon('key')}
         <div class="grow"><span class="tile-label">Door code</span><strong>${job.doorCode ? esc(job.doorCode) : 'None on file'}</strong></div>
         ${job.doorCode ? `<button type="button" class="visit-chip" data-action="copy-text" data-text="${esc(job.doorCode)}">Copy</button>` : ''}
+      </div>
+      <div class="visit-row">
+        ${visitIcon('pay')}
+        <div class="grow"><span class="tile-label">Payment</span><strong>${job.cleanerPay ? esc(job.cleanerPay) : 'Not set'}</strong></div>
       </div>
       ${phone}
       ${job.propertyNotes ? `<div class="visit-row"><div class="grow"><span class="tile-label">Property notes</span><strong class="pre">${esc(job.propertyNotes)}</strong></div></div>` : ''}
@@ -1623,8 +1630,9 @@
       <label>Property name<input name="propertyName" type="text" maxlength="160" required value="${esc(property.propertyName || property.label || property.name || '')}"></label>
       <label>Address<textarea name="address" maxlength="1000" rows="4">${esc(property.address || '')}</textarea></label>
       <label>Door code<input name="doorCode" type="text" maxlength="80" autocomplete="off" value="${esc(property.doorCode || '')}"></label>
+      <label>Payment<input name="cleanerPay" type="text" maxlength="40" inputmode="decimal" autocomplete="off" placeholder="Amount paid to the cleaner" value="${esc(property.cleanerPay || '')}"></label>
       <label>Notes<textarea name="notes" maxlength="4000" rows="4">${esc(property.notes || '')}</textarea></label>
-      <p class="hint">Saved only on this schedule.</p>
+      <p class="hint">Saved only on this schedule. Cleaners see the payment when they open a booking.</p>
       <button class="btn primary block" type="submit">Save property</button>
     </form>`);
   }
@@ -2234,6 +2242,7 @@
             propertyName: form.elements.namedItem('propertyName').value,
             address: form.elements.namedItem('address').value,
             doorCode: form.elements.namedItem('doorCode').value,
+            cleanerPay: form.elements.namedItem('cleanerPay').value,
             notes: form.elements.namedItem('notes').value
           })
         });
@@ -2252,6 +2261,7 @@
             name: form.elements.namedItem('name').value,
             address: form.elements.namedItem('address').value,
             doorCode: form.elements.namedItem('doorCode').value,
+            cleanerPay: form.elements.namedItem('cleanerPay').value,
             notes: form.elements.namedItem('notes').value
           })
         });
