@@ -174,11 +174,6 @@
     return hits.length === 1 ? hits[0] : '';
   }
 
-  function phoneHref(phone) {
-    const digits = String(phone || '').replace(/[^\d+]/g, '');
-    return digits.replace(/\D/g, '').length >= 7 ? `tel:${digits}` : '';
-  }
-
   let toastTimer;
   function toast(message) {
     const sheet = document.getElementById('sheet');
@@ -456,6 +451,11 @@
     }
     renderNav();
     renderToolbar();
+    const addBtn = document.querySelector('header.top [data-action="add"]');
+    if (addBtn) {
+      const onProperties = MODE === 'manager' && state.screen === 'properties';
+      addBtn.setAttribute('aria-label', onProperties ? 'Add a property' : 'Add a clean');
+    }
     view.classList.toggle('fill', state.screen === 'week');
     if (state.screen === 'properties' && MODE === 'manager') renderProperties();
     else if (state.screen === 'staff' && MODE === 'manager') renderStaff();
@@ -1189,11 +1189,6 @@
     const menu = more.length
       ? `<details class="visit-menu"><summary aria-label="More actions">···</summary><div class="visit-menu-list">${more.join('')}</div></details>`
       : '';
-    const phone = MODE === 'manager' && job.phone ? (() => {
-      const href = phoneHref(job.phone);
-      const text = href ? href.replace(/^tel:/, 'sms:') : '';
-      return `<div class="visit-row">${visitIcon('phone')}<div class="grow"><span class="tile-label">Contact phone</span><strong>${esc(job.phone)}</strong></div>${text ? `<a class="visit-chip" href="${esc(text)}">Text</a>` : ''}${href ? `<a class="visit-chip" href="${esc(href)}">Call</a>` : ''}</div>`;
-    })() : '';
     return `<div class="visit" data-visit="${esc(job.id)}">
       <div class="visit-top">
         <div>
@@ -1228,7 +1223,6 @@
         ${visitIcon('pay')}
         <div class="grow"><span class="tile-label">Payment</span><strong>${job.cleanerPay ? esc(job.cleanerPay) : 'Not set'}</strong></div>
       </div>
-      ${phone}
       ${job.propertyNotes ? `<div class="visit-row"><div class="grow"><span class="tile-label">Property notes</span><strong class="pre">${esc(job.propertyNotes)}</strong></div></div>` : ''}
       ${job.visitNote ? `<div class="visit-row"><div class="grow"><span class="tile-label">This visit</span><strong class="pre">${esc(job.visitNote)}</strong></div></div>` : ''}
       ${photoGallery(job)}
@@ -1622,6 +1616,19 @@
     </form>`);
   }
 
+  function openNewProperty() {
+    openSheet(`<form id="addPropertyForm">
+      ${sheetHead('Add a property')}
+      <label>Property name<input name="name" type="text" maxlength="160" required placeholder="Property name"></label>
+      <label>Address<textarea name="address" maxlength="1000" rows="3" required placeholder="Street, city, postal code"></textarea></label>
+      <label>Door code<input name="doorCode" type="text" maxlength="80" autocomplete="off" placeholder="Optional"></label>
+      <label>Payment<input name="cleanerPay" type="text" maxlength="40" inputmode="decimal" autocomplete="off" placeholder="Amount paid to the cleaner"></label>
+      <label>Notes<textarea name="notes" maxlength="4000" rows="3" placeholder="Optional"></textarea></label>
+      <button class="btn primary block" type="submit">Add property</button>
+    </form>`);
+    document.querySelector('#addPropertyForm input[name="name"]')?.focus();
+  }
+
   function openProperty(id) {
     const property = ((state.data && state.data.properties) || []).find((item) => item.id === id);
     if (!property) return;
@@ -1854,7 +1861,10 @@
       guard(() => loadWeek());
       return;
     }
-    if (action === 'add') return openAdd(target.dataset.date || todayISO());
+    if (action === 'add') {
+      if (MODE === 'manager' && state.screen === 'properties') return openNewProperty();
+      return openAdd(target.dataset.date || todayISO());
+    }
     if (action === 'open-job') return openJob(target.dataset.id);
     if (action === 'edit-job') {
       const job = ((state.data && state.data.jobs) || []).find((item) => item.id === target.dataset.id);
@@ -2267,6 +2277,7 @@
         });
         toast('Customer added');
         state.propertyQuery = '';
+        closeSheet();
         await loadWeek({ keepScroll: true });
       });
       return;
