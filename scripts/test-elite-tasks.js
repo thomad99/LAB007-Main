@@ -524,7 +524,7 @@ async function testHttp() {
     assert.strictEqual(mine.jobs[0].doorCode, '1111');
     assert.strictEqual(mine.jobs[0].payment, undefined);
     assert.strictEqual(mine.jobs[0].phone, undefined);
-    assert.strictEqual(booked.jobs[0].phone, '9415550100');
+    assert.strictEqual(booked.jobs[0].phone, undefined);
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
     const photoForm = new FormData();
     photoForm.append('photos', new Blob([png], { type: 'image/png' }), 'dot.png');
@@ -592,6 +592,27 @@ async function testHttp() {
       body: JSON.stringify({ doorCode: '4321', notes: 'Lockbox on the left' })
     });
     assert.strictEqual(saveRes.status, 200);
+    assert.strictEqual((await saveRes.json()).property.invoice, false);
+    assert.strictEqual(seen.properties.find((item) => item.id === property.id).invoice, false);
+    const invoiceRes = await fetch(`${base}/api/elite-tasks/properties/${property.id}`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({ invoice: true })
+    });
+    assert.strictEqual(invoiceRes.status, 200);
+    assert.strictEqual((await invoiceRes.json()).property.invoice, true);
+    const invoiceWeek = await (await fetch(`${base}/api/elite-tasks/week?from=2026-11-16&to=2026-11-22&today=2026-11-16`, { headers })).json();
+    assert.strictEqual(invoiceWeek.properties.find((item) => item.id === property.id).invoice, true);
+    assert.ok(invoiceWeek.jobs.every((job) => job.invoice === undefined));
+    const invoiceMine = await (await fetch(`${base}/api/elite-tasks/me?from=2026-11-16&to=2026-12-31&today=2026-11-16`, {
+      headers: { 'x-elite-tasks-token': sarah.token }
+    })).text();
+    assert.ok(!/invoice"\s*:/i.test(invoiceMine));
+    const propsCsv = await (await fetch(`${base}/api/elite-tasks/export/properties.csv`, { headers })).text();
+    assert.match(propsCsv.split('\r\n')[0], /,Payment,Invoice,Notes,/);
+    assert.ok(propsCsv.split('\r\n').some((line) => line.includes(',Enabled,')));
+    const staffCsv = await fetch(`${base}/api/elite-tasks/export/properties.csv`, { headers: { 'x-elite-tasks-token': sarah.token } });
+    assert.strictEqual(staffCsv.status, 401);
     const refreshedRes = await fetch(`${base}/api/elite-tasks/week?from=2026-11-16&to=2026-11-22&today=2026-11-16`, { headers });
     const refreshed = await refreshedRes.json();
     assert.strictEqual(refreshed.jobs[0].doorCode, '4321');
@@ -613,6 +634,7 @@ async function testHttp() {
     });
     assert.strictEqual(addedRes.status, 201);
     const added = await addedRes.json();
+    assert.strictEqual(added.property.invoice, false);
     const deleteRes = await fetch(`${base}/api/elite-tasks/properties/${added.property.id}`, { method: 'DELETE', headers });
     assert.strictEqual(deleteRes.status, 200);
     const afterDelete = await (await fetch(`${base}/api/elite-tasks/week?from=2026-11-16&to=2026-11-22&today=2026-11-16`, { headers })).json();

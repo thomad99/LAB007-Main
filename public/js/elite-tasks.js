@@ -762,6 +762,7 @@
         <label>Address<textarea name="address" maxlength="1000" rows="3" required placeholder="Street, city, postal code"></textarea></label>
         <label>Door code<input name="doorCode" type="text" maxlength="80" autocomplete="off" placeholder="Optional"></label>
         <label>Payment<input name="cleanerPay" type="text" maxlength="40" inputmode="decimal" autocomplete="off" placeholder="Amount paid to the cleaner"></label>
+        ${invoiceField(false)}
         <label>Notes<textarea name="notes" maxlength="4000" rows="3" placeholder="Optional"></textarea></label>
         <button class="btn primary block" type="submit">Add property</button>
       </form>`;
@@ -786,6 +787,7 @@
         <div class="detail-tile wide"><span class="tile-label">Address</span><strong class="pre">${property.address ? esc(property.address) : 'No address'}</strong></div>
         <div class="detail-tile code"><span class="tile-label">Door code</span><strong>${property.doorCode ? esc(property.doorCode) : 'Not set'}</strong></div>
         <div class="detail-tile"><span class="tile-label">Payment</span><strong>${property.cleanerPay ? esc(property.cleanerPay) : 'Not set'}</strong></div>
+        <div class="detail-tile"><span class="tile-label">Invoice</span><strong>${property.invoice === true ? 'Enabled' : 'Disabled'}</strong></div>
         <div class="detail-tile"><span class="tile-label">Times cleaned</span><strong>${Number(property.cleanedTotal) || 0}</strong></div>
         <div class="detail-tile"><span class="tile-label">Notes</span><strong class="pre">${property.notes ? esc(property.notes) : 'None'}</strong></div>
       </div>
@@ -925,6 +927,12 @@
     form.querySelectorAll('[data-action="toggle-cleaner"]').forEach((button) => {
       button.setAttribute('aria-pressed', unique.includes(button.dataset.value) ? 'true' : 'false');
     });
+  }
+
+  function invoiceField(on) {
+    return `<label>Invoice</label>
+      <input type="hidden" name="invoice" value="${on ? '1' : '0'}">
+      ${choiceButtons('invoice', [['1', 'On'], ['0', 'Off']], on ? '1' : '0')}`;
   }
 
   function choiceButtons(group, options, selected) {
@@ -1773,6 +1781,7 @@
       <label>Address<textarea name="address" maxlength="1000" rows="3" required placeholder="Street, city, postal code"></textarea></label>
       <label>Door code<input name="doorCode" type="text" maxlength="80" autocomplete="off" placeholder="Optional"></label>
       <label>Payment<input name="cleanerPay" type="text" maxlength="40" inputmode="decimal" autocomplete="off" placeholder="Amount paid to the cleaner"></label>
+      ${invoiceField(false)}
       <label>Notes<textarea name="notes" maxlength="4000" rows="3" placeholder="Optional"></textarea></label>
       <button class="btn primary block" type="submit">Add property</button>
     </form>`);
@@ -1789,8 +1798,9 @@
       <label>Address<textarea name="address" maxlength="1000" rows="4">${esc(property.address || '')}</textarea></label>
       <label>Door code<input name="doorCode" type="text" maxlength="80" autocomplete="off" value="${esc(property.doorCode || '')}"></label>
       <label>Payment<input name="cleanerPay" type="text" maxlength="40" inputmode="decimal" autocomplete="off" placeholder="Amount paid to the cleaner" value="${esc(property.cleanerPay || '')}"></label>
+      ${invoiceField(property.invoice === true)}
       <label>Notes<textarea name="notes" maxlength="4000" rows="4">${esc(property.notes || '')}</textarea></label>
-      <p class="hint">Saved only on this schedule. Cleaners see the payment when they open a booking.</p>
+      <p class="hint">Saved only on this schedule. Cleaners see the payment when they open a booking. Invoice is visible to managers only.</p>
       <button class="btn primary block" type="submit">Save property</button>
     </form>`);
   }
@@ -2436,6 +2446,7 @@
             address: form.elements.namedItem('address').value,
             doorCode: form.elements.namedItem('doorCode').value,
             cleanerPay: form.elements.namedItem('cleanerPay').value,
+            invoice: form.elements.namedItem('invoice').value === '1',
             notes: form.elements.namedItem('notes').value
           })
         });
@@ -2455,6 +2466,7 @@
             address: form.elements.namedItem('address').value,
             doorCode: form.elements.namedItem('doorCode').value,
             cleanerPay: form.elements.namedItem('cleanerPay').value,
+            invoice: form.elements.namedItem('invoice').value === '1',
             notes: form.elements.namedItem('notes').value
           })
         });
