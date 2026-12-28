@@ -39,6 +39,8 @@
     reportWeek: sundayOf(todayISO()),
     propertyPeriod: { kind: 'all', key: '' },
     propertySort: { key: 'period', dir: 'desc' },
+    staffPeriod: { kind: 'week', key: sundayOf(todayISO()) },
+    drill: null,
     invoiceMonday: invoiceMonday(todayISO())
   };
 
@@ -1620,27 +1622,6 @@
     return `${MONTHS[month - 1]} ${year}`;
   }
 
-  function countRange(keys, current, step) {
-    const sorted = keys.concat(current).sort();
-    const list = [];
-    for (let key = sorted[sorted.length - 1]; key >= sorted[0]; key = step(key, -1)) list.push(key);
-    return list;
-  }
-
-  function countRows(id, kind, rows, current) {
-    const max = Math.max(1, ...rows.map((row) => row.total));
-    const picked = state.propertyPeriod;
-    return `<ol id="${id}" class="count-scroll">${rows.map((row) => {
-      const tag = row.key === current ? '<span class="pill now">Current</span>' : row.key > current ? '<span class="pill scheduled">Ahead</span>' : '';
-      const isPicked = picked.kind === kind && picked.key === row.key;
-      return `<li><button type="button" class="count-row${row.key === current ? ' on' : ''}${isPicked ? ' picked' : ''}" data-action="count-period" data-kind="${kind}" data-key="${esc(row.key)}" aria-pressed="${isPicked ? 'true' : 'false'}">
-        <span class="count-label">${esc(row.label)} ${tag}</span>
-        <span class="count-bar" aria-hidden="true"><i style="width:${Math.round((row.total / max) * 100)}%"></i></span>
-        <strong>${row.total}</strong>
-      </button></li>`;
-    }).join('')}</ol>`;
-  }
-
   function selectedPropertyPeriod() {
     const period = state.propertyPeriod;
     if (period.kind === 'week') {
@@ -1691,10 +1672,167 @@
     const periodTotal = rows.reduce((sum, row) => sum + (allTime ? row.cleaned : row.period), 0);
     return `<section class="clean-stats">
       <h2>Properties</h2>
-      <p class="hint">Cleaned means marked Completed. Booked is on the calendar but not completed yet. Pick a period here, or tap a week or month above. Tap a column to sort.</p>
+      <p class="hint">Cleaned means marked Completed. Booked is on the calendar but not completed yet. Pick a period, then tap a column to sort.</p>
       <div class="filters">${chips}</div>
       <p class="hint"><strong>${esc(period.label)}:</strong> ${periodTotal} clean${periodTotal === 1 ? '' : 's'} completed.</p>
       <div class="table-scroll"><table class="report-table prop-counts"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
+    </section>`;
+  }
+
+  const WEEK_ZOOMS = [[1, '1 week'], [2, '2 weeks'], [4, '4 weeks'], [13, 'Quarter']];
+  const MONTH_ZOOMS = [[1, '1 month'], [3, 'Quarter'], [12, 'Year']];
+
+  function monthEnd(key) {
+    return addDays(`${addMonths(key, 1)}-01`, -1);
+  }
+
+  function periodRange(kind, key) {
+    return kind === 'week'
+      ? { from: key, to: addDays(key, 6), label: weekLabel(key, addDays(key, 6)) }
+      : { from: `${key}-01`, to: monthEnd(key), label: monthLabel(key) };
+  }
+
+  function cleanSum(from, to) {
+    const sum = { total: 0, completed: 0, cleaners: {} };
+    ((state.report && state.report.daily) || []).forEach((day) => {
+      if (day.date < from || day.date > to) return;
+      sum.total += day.total;
+      sum.completed += day.completed;
+      Object.entries(day.cleaners || {}).forEach(([id, count]) => {
+        sum.cleaners[id] = (sum.cleaners[id] || 0) + count;
+      });
+    });
+    return sum;
+  }
+
+  function staffCounts(sum) {
+    const staff = people();
+    const ids = new Set(Object.keys(sum.cleaners));
+    activePeople().forEach((person) => ids.add(person.id));
+    return [...ids].map((id) => {
+      const person = staff.find((item) => item.id === id);
+      return {
+        id,
+        name: (person && person.name) || ((state.report && state.report.people) || {})[id] || 'Cleaner',
+        color: safeColor(person && person.color),
+        count: sum.cleaners[id] || 0
+      };
+    }).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  }
+
+  function drillBounds(kind) {
+    const daily = (state.report && state.report.daily) || [];
+    const today = todayISO();
+    const first = daily.length && daily[0].date < today ? daily[0].date : today;
+    const last = daily.length && daily[daily.length - 1].date > today ? daily[daily.length - 1].date : today;
+    return kind === 'week'
+      ? { min: sundayOf(first), max: sundayOf(last) }
+      : { min: first.slice(0, 7), max: last.slice(0, 7) };
+  }
+
+  function drillKeys(drill) {
+    const keys = [];
+    for (let i = drill.span - 1; i >= 0; i -= 1) keys.push(drill.kind === 'week' ? addDays(drill.key, -7 * i) : addMonths(drill.key, -i));
+    return keys;
+  }
+
+  function drillBars(drill, keys) {
+    const today = todayISO();
+    if (drill.span === 1) {
+      const range = periodRange(drill.kind, drill.key);
+      const bars = [];
+      for (let day = range.from; day <= range.to; day = addDays(day, 1)) {
+        const sum = cleanSum(day, day);
+        const dom = Number(day.slice(8));
+        bars.push({ ...sum, label: drill.kind === 'week' ? `${weekdayName(day).slice(0, 3)} ${dom}` : String(dom), title: `${weekdayName(day)}, ${prettyDate(day)}`, now: day === today });
+      }
+      return bars;
+    }
+    return keys.map((key) => {
+      const range = periodRange(drill.kind, key);
+      const sum = cleanSum(range.from, range.to);
+      const label = drill.kind === 'week' ? prettyDate(key) : MONTHS[Number(key.slice(5)) - 1];
+      return { ...sum, label, title: range.label, now: today >= range.from && today <= range.to };
+    });
+  }
+
+  function barChart(bars, caption) {
+    const width = Math.max(280, Math.min(1000, Math.floor((view.clientWidth || 640) - 26)));
+    const height = width < 500 ? 190 : 230;
+    const top = 20;
+    const bottom = 26;
+    const side = 4;
+    const plot = height - top - bottom;
+    const max = Math.max(1, ...bars.map((bar) => bar.total));
+    const slot = (width - side * 2) / Math.max(1, bars.length);
+    const barWidth = Math.max(3, Math.min(64, slot * 0.68));
+    const every = Math.max(1, Math.ceil(46 / slot));
+    const showValues = slot >= 16;
+    const marks = bars.map((bar, i) => {
+      const x = side + slot * i + (slot - barWidth) / 2;
+      const mid = (x + barWidth / 2).toFixed(1);
+      const tall = (bar.total / max) * plot;
+      const done = (bar.completed / max) * plot;
+      return `<g class="${bar.now ? 'now' : ''}"><title>${esc(bar.title)}: ${bar.total} clean${bar.total === 1 ? '' : 's'}, ${bar.completed} completed</title>
+        <rect class="bar-booked" x="${x.toFixed(1)}" y="${(top + plot - tall).toFixed(1)}" width="${barWidth.toFixed(1)}" height="${tall.toFixed(1)}" rx="3"></rect>
+        <rect class="bar-done" x="${x.toFixed(1)}" y="${(top + plot - done).toFixed(1)}" width="${barWidth.toFixed(1)}" height="${done.toFixed(1)}" rx="3"></rect>
+        ${showValues && bar.total ? `<text class="bar-value" x="${mid}" y="${(top + plot - tall - 5).toFixed(1)}" text-anchor="middle">${bar.total}</text>` : ''}
+        ${i % every === 0 ? `<text class="bar-label" x="${mid}" y="${height - 8}" text-anchor="middle">${esc(bar.label)}</text>` : ''}
+      </g>`;
+    }).join('');
+    return `<figure class="chart-box">
+      <svg class="chart" width="100%" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(caption)}">
+        <line class="chart-base" x1="0" x2="${width}" y1="${top + plot + 0.5}" y2="${top + plot + 0.5}"></line>${marks}
+      </svg>
+      <figcaption class="chart-legend"><span><i class="done"></i>Completed</span><span><i class="booked"></i>Scheduled</span><span><i class="now"></i>Current</span></figcaption>
+    </figure>`;
+  }
+
+  function staffList(sum) {
+    const rows = staffCounts(sum);
+    const max = Math.max(1, ...rows.map((row) => row.count));
+    if (!rows.length) return '<p class="hint">No staff yet.</p>';
+    return `<ol class="staff-counts">${rows.map((row) => `<li>
+      <span class="person"><span class="dot" style="background:${row.color}"></span>${esc(row.name)}</span>
+      <span class="count-bar" aria-hidden="true"><i style="width:${Math.round((row.count / max) * 100)}%"></i></span>
+      <strong>${row.count}</strong>
+    </li>`).join('')}</ol>`;
+  }
+
+  function renderDrill() {
+    const drill = state.drill;
+    const week = drill.kind === 'week';
+    const zooms = week ? WEEK_ZOOMS : MONTH_ZOOMS;
+    const keys = drillKeys(drill);
+    const first = periodRange(drill.kind, keys[0]);
+    const last = periodRange(drill.kind, drill.key);
+    const sum = cleanSum(first.from, last.to);
+    const bounds = drillBounds(drill.kind);
+    const label = drill.span === 1 ? last.label : week ? weekLabel(first.from, last.to) : `${monthLabel(keys[0])} – ${monthLabel(drill.key)}`;
+    const unit = week ? 'week' : 'month';
+    const caption = drill.span === 1 ? 'Cleans per day' : `Cleans per ${unit}`;
+    const average = drill.span > 1 ? `<div class="report-kpi"><span>Average per ${unit}</span><strong>${Math.round((sum.total / drill.span) * 10) / 10}</strong></div>` : '';
+    return `<section class="drill">
+      <button type="button" class="btn ghost small" data-action="close-drill">‹ Back to Reports</button>
+      <h2>${week ? 'Weekly' : 'Monthly'} report</h2>
+      <div class="filters" role="group" aria-label="Zoom">${zooms.map(([span, text]) => `<button type="button" class="chip${drill.span === span ? ' on' : ''}" data-action="drill-zoom" data-span="${span}" aria-pressed="${drill.span === span ? 'true' : 'false'}">${text}</button>`).join('')}</div>
+      <div class="week-nav">
+        <button type="button" class="btn ghost week-arrow" data-action="drill-step" data-step="-1" aria-label="Previous ${unit}" ${drill.key <= bounds.min ? 'disabled' : ''}>‹</button>
+        <strong>${esc(label)}</strong>
+        <button type="button" class="btn ghost week-arrow" data-action="drill-step" data-step="1" aria-label="Next ${unit}" ${drill.key >= bounds.max ? 'disabled' : ''}>›</button>
+      </div>
+      <p class="hint">The arrows move one ${unit} at a time. ${week ? 'Weeks run Sunday through Saturday. ' : ''}Every booked clean counts once, scheduled or completed. Personal time is not counted.</p>
+      <div class="drill-kpis">
+        <div class="report-kpi"><span>Total cleans</span><strong>${sum.total}</strong></div>
+        <div class="report-kpi"><span>Completed</span><strong>${sum.completed}</strong></div>
+        <div class="report-kpi"><span>Not completed yet</span><strong>${sum.total - sum.completed}</strong></div>
+        ${average}
+      </div>
+      <h3>${caption}</h3>
+      ${barChart(drillBars(drill, keys), `${caption}, ${label}`)}
+      <h3>Cleans per staff member</h3>
+      <p class="hint">A clean with two cleaners counts once for each of them.</p>
+      ${staffList(sum)}
     </section>`;
   }
 
@@ -1702,55 +1840,42 @@
     const report = state.report || {};
     const today = todayISO();
     const thisWeek = sundayOf(today);
-    const lastWeek = addDays(thisWeek, -7);
     const thisMonth = today.slice(0, 7);
-    const lastMonth = addMonths(thisMonth, -1);
-    const weeks = new Map((report.weeks || []).map((week) => [week.start, week]));
-    const months = new Map((report.months || []).map((month) => [month.month, month]));
-    const weekOf = (start) => weeks.get(start) || { total: 0, completed: 0 };
-    const monthOf = (key) => months.get(key) || { total: 0, completed: 0 };
-    const tile = (label, row, when) => `<div class="report-kpi"><span>${label}</span><strong>${row.total}</strong><small>${esc(when)}</small><small>${row.completed} completed</small></div>`;
-    const weekRows = countRange([...weeks.keys()], thisWeek, (key, n) => addDays(key, n * 7))
-      .map((start) => ({ key: start, label: weekLabel(start, addDays(start, 6)), total: weekOf(start).total }));
-    const monthRows = countRange([...months.keys()], thisMonth, addMonths)
-      .map((key) => ({ key, label: monthLabel(key), total: monthOf(key).total }));
+    const tile = (label, kind, key) => {
+      const range = periodRange(kind, key);
+      const sum = cleanSum(range.from, range.to);
+      return `<button type="button" class="report-kpi tile-link" data-action="open-drill" data-kind="${kind}" data-key="${esc(key)}">
+        <span>${label}</span><strong>${sum.total}</strong><small>${esc(range.label)}</small><small>${sum.completed} completed</small>
+        <em>${kind === 'week' ? 'Weekly' : 'Monthly'} report ›</em>
+      </button>`;
+    };
+    const staffChoices = [
+      ['week', thisWeek, 'This week'],
+      ['week', addDays(thisWeek, -7), 'Past week'],
+      ['month', thisMonth, 'This month'],
+      ['month', addMonths(thisMonth, -1), 'Past month']
+    ];
+    const picked = state.staffPeriod;
+    const pickedName = (staffChoices.find(([kind, key]) => kind === picked.kind && key === picked.key) || staffChoices[0])[2];
+    const staffRange = periodRange(picked.kind, picked.key);
+    const staffTiles = staffCounts(cleanSum(staffRange.from, staffRange.to)).map((person) => `<button type="button" class="report-kpi tile-link staff-kpi" style="border-top:4px solid ${person.color}" data-action="open-drill" data-kind="${picked.kind}" data-key="${esc(picked.key)}">
+        <span>${esc(person.name)}</span><strong>${person.count}</strong><small>${esc(pickedName)}</small>
+      </button>`).join('');
     return `<section class="clean-stats">
       <h2>Clean counts</h2>
-      <p class="hint">Every booked clean on the calendar counts once, scheduled or completed. Weeks run Sunday through Saturday. Deleted cleans are gone from the calendar and do not count.</p>
+      <p class="hint">Every booked clean on the calendar counts once, scheduled or completed. Weeks run Sunday through Saturday. Deleted cleans and personal time do not count. Tap a tile for its report.</p>
       <div class="count-grid">
-        ${tile('This week', weekOf(thisWeek), weekLabel(thisWeek, addDays(thisWeek, 6)))}
-        ${tile('Past week', weekOf(lastWeek), weekLabel(lastWeek, addDays(lastWeek, 6)))}
-        ${tile('This month', monthOf(thisMonth), monthLabel(thisMonth))}
-        ${tile('Past month', monthOf(lastMonth), monthLabel(lastMonth))}
+        ${tile('This week', 'week', thisWeek)}
+        ${tile('Past week', 'week', addDays(thisWeek, -7))}
+        ${tile('This month', 'month', thisMonth)}
+        ${tile('Past month', 'month', addMonths(thisMonth, -1))}
         <div class="report-kpi"><span>In the calendar</span><strong>${Number(report.totalCleans) || 0}</strong><small>All cleans, past and booked</small></div>
       </div>
-      <div class="count-lists">
-        <div><h3>Cleans per week</h3>${countRows('weekCounts', 'week', weekRows, thisWeek)}</div>
-        <div><h3>Cleans per month</h3>${countRows('monthCounts', 'month', monthRows, thisMonth)}</div>
-      </div>
+      <h3>Cleans per staff member · ${esc(pickedName)} <span class="hint">(${esc(staffRange.label)})</span></h3>
+      <div class="filters" role="group" aria-label="Staff period">${staffChoices.map(([kind, key, text]) => `<button type="button" class="chip${kind === picked.kind && key === picked.key ? ' on' : ''}" data-action="staff-period" data-kind="${kind}" data-key="${esc(key)}">${text}</button>`).join('')}</div>
+      <p class="hint">A clean with two cleaners counts once for each of them.</p>
+      <div class="staff-tiles">${staffTiles || '<p class="hint">No staff yet.</p>'}</div>
     </section>${renderPropertyCounts()}`;
-  }
-
-  function placeCountScroll(saved) {
-    ['weekCounts', 'monthCounts'].forEach((id) => {
-      const list = document.getElementById(id);
-      if (!list) return;
-      if (saved[id] != null) {
-        list.scrollTop = saved[id];
-        return;
-      }
-      const current = list.querySelector('.count-row.on');
-      if (current) list.scrollTop = Math.max(0, current.offsetTop - list.clientHeight / 2 + current.offsetHeight / 2);
-    });
-  }
-
-  function countScrollPositions() {
-    const saved = {};
-    ['weekCounts', 'monthCounts'].forEach((id) => {
-      const list = document.getElementById(id);
-      if (list) saved[id] = list.scrollTop;
-    });
-    return saved;
   }
 
   function reportBounds() {
@@ -1828,10 +1953,12 @@
       }
       return;
     }
-    const scroll = countScrollPositions();
+    if (state.drill) {
+      view.innerHTML = renderDrill();
+      return;
+    }
     if (window.matchMedia('(max-width: 799px)').matches) {
       view.innerHTML = `${renderCleanStats()}<p class="hint">Invoices, payments and exports are on a larger screen.</p>`;
-      placeCountScroll(scroll);
       return;
     }
     const bounds = reportBounds();
@@ -1871,7 +1998,6 @@
       <h2>Past weeks</h2>
       <table class="report-table"><thead><tr><th>Week</th><th>Total cleans</th><th>Cleans per cleaner</th><th>Outstanding</th><th>Paid</th></tr></thead><tbody>${history || '<tr><td colspan="5">No cleans yet</td></tr>'}</tbody></table>
     </div>`;
-    placeCountScroll(scroll);
   }
 
   async function loadInvoices() {
@@ -2212,6 +2338,7 @@
     if (action === 'screen') {
       menuOpen = false;
       state.screen = target.dataset.screen;
+      state.drill = null;
       render();
       if (state.screen === 'reports' && state.report && !state.reportLoading) {
         state.reportLoading = true;
@@ -2444,6 +2571,37 @@
       const next = addDays(state.reportWeek, action === 'report-next' ? 7 : -7);
       if (next < bounds.min || next > bounds.max) return;
       state.reportWeek = next;
+      renderReports();
+      return;
+    }
+    if (action === 'open-drill') {
+      state.drill = { kind: target.dataset.kind === 'month' ? 'month' : 'week', key: target.dataset.key, span: 1 };
+      renderReports();
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (action === 'close-drill') {
+      state.drill = null;
+      renderReports();
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (action === 'drill-zoom' && state.drill) {
+      state.drill.span = Number(target.dataset.span) || 1;
+      renderReports();
+      return;
+    }
+    if (action === 'drill-step' && state.drill) {
+      const step = Number(target.dataset.step) || 0;
+      const bounds = drillBounds(state.drill.kind);
+      const next = state.drill.kind === 'week' ? addDays(state.drill.key, step * 7) : addMonths(state.drill.key, step);
+      if (next < bounds.min || next > bounds.max) return;
+      state.drill.key = next;
+      renderReports();
+      return;
+    }
+    if (action === 'staff-period') {
+      state.staffPeriod = { kind: target.dataset.kind === 'month' ? 'month' : 'week', key: target.dataset.key };
       renderReports();
       return;
     }

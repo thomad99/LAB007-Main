@@ -968,6 +968,8 @@ async function testPersonalTime() {
     assert.strictEqual(report.totalCleans, 2);
     assert.deepStrictEqual(report.months, [{ month: '2026-11', total: 2, completed: 1 }]);
     assert.strictEqual(report.weeks.find((row) => row.start === '2026-11-15').total, 2);
+    assert.strictEqual(report.daily.reduce((sum, day) => sum + day.total, 0), 2);
+    assert.ok(!report.daily.some((day) => day.date === '2026-11-19'));
     assert.ok(!report.properties.some((row) => row.name === 'Personal'));
     const invoicePeriod = report.invoices.find((period) => period.monday === '2026-11-23');
     assert.deepStrictEqual(invoicePeriod.customers.map((customer) => customer.propertyName), ['Beach road']);
@@ -1119,6 +1121,9 @@ async function testPaymentReport() {
   assert.strictEqual(report.totalCleans, 3);
   assert.deepStrictEqual(report.months, [{ month: '2026-11', total: 3, completed: 0 }]);
   assert.strictEqual(first.completed, 0);
+  assert.deepStrictEqual(report.daily.map((day) => [day.date, day.total]), [['2026-11-15', 1], ['2026-11-21', 1], ['2026-11-22', 1]]);
+  assert.deepStrictEqual(report.daily[0].cleaners, { [sarah.id]: 1, [jill.id]: 1 });
+  assert.strictEqual(report.people[sarah.id], 'Sarah');
   const beach = report.properties.find((row) => row.name === 'Beach road');
   assert.strictEqual(beach.cleaned, 0);
   assert.strictEqual(beach.booked, 3);
