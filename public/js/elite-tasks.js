@@ -1868,6 +1868,7 @@
       if (form.dataset.mode === 'edit') {
         const result = await api(`/api/elite-tasks/jobs/${encodeURIComponent(form.dataset.id)}`, { method: 'PATCH', body: JSON.stringify(body) });
         note = `${applyTo === 'future' ? 'Updated this visit and the future visits.' : 'Visit updated.'}${mailNote(result)}`;
+        includeDates(body.date, body.date);
       } else {
         body.recurrence = form.elements.namedItem('recurrence').value || 'once';
         body.weeksAhead = Number((form.elements.namedItem('weeksAhead') || {}).value || 26);
