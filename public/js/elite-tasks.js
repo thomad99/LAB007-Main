@@ -480,9 +480,9 @@
       menuOpen = false;
       return;
     }
-    const main = [['week', 'Tasks'], ['properties', 'Properties'], ['staff', 'Staff'], ['reports', 'Reports']];
+    const main = [['week', 'Tasks'], ['properties', 'Properties'], ['staff', 'Staff'], ['reports', 'Reports'], ['invoices', 'Invoices']];
     const button = ([id, label]) => `<button type="button" data-action="screen" data-screen="${id}" class="${state.screen === id ? 'on' : ''}">${label}</button>`;
-    tabs.innerHTML = main.concat([['invoices', 'Invoices']]).map(button).join('');
+    tabs.innerHTML = main.map(button).join('');
     const handle = `<button type="button" class="bottom-handle" data-action="toggle-menu" aria-expanded="${menuOpen ? 'true' : 'false'}" aria-label="${menuOpen ? 'Close menu' : 'Open menu'}"><span></span></button>`;
     bottomNav.classList.toggle('open', menuOpen);
     bottomNav.innerHTML = menuOpen
@@ -2195,20 +2195,52 @@
   function invoiceQueueRow(item) {
     const label = item.paid ? 'Paid' : (item.invoiced ? 'Invoiced' : 'Mark invoiced');
     const title = item.paid ? 'Paid. Undo the payment in Reports first.' : (item.invoiced ? 'Click to undo' : 'Mark this invoice as sent');
-    return `<tr class="${item.invoiced ? 'done' : ''}${item.overdue ? ' overdue' : ''}">
-      <td>${esc(weekdayName(item.date).slice(0, 3))}, ${esc(prettyDate(item.date))}${item.overdue ? '<span class="pill overdue">Overdue</span>' : ''}</td>
-      <td>${esc(item.propertyName)}</td>
-      <td>${esc(item.staffName || 'Unassigned')}</td>
-      <td>${item.price ? esc(item.price) : '—'}</td>
-      <td><button type="button" class="invoice-tag" data-action="payment" data-id="${esc(item.id)}" data-payment="${item.invoiced ? 'none' : 'invoiced'}" aria-pressed="${item.invoiced ? 'true' : 'false'}" title="${esc(title)}"${item.paid ? ' disabled' : ''}><span class="box" aria-hidden="true"></span>${label}</button></td>
-    </tr>`;
+    return `<li class="inv-row${item.invoiced ? ' done' : ''}${item.overdue ? ' overdue' : ''}">
+      <span class="inv-date">${esc(weekdayName(item.date).slice(0, 3))}, ${esc(prettyDate(item.date))}${item.overdue ? '<span class="pill overdue">Overdue</span>' : ''}</span>
+      <strong class="inv-prop">${esc(item.propertyName)}</strong>
+      <span class="inv-who">${esc(item.staffName || 'Unassigned')}</span>
+      <span class="inv-pay"><span class="inv-pay-label">Payment </span>${item.price ? esc(item.price) : '—'}</span>
+      <button type="button" class="invoice-tag" data-action="payment" data-id="${esc(item.id)}" data-payment="${item.invoiced ? 'none' : 'invoiced'}" aria-pressed="${item.invoiced ? 'true' : 'false'}" title="${esc(title)}"${item.paid ? ' disabled' : ''}><span class="box" aria-hidden="true"></span>${label}</button>
+    </li>`;
+  }
+
+  function invoiceWeeks(items) {
+    const weeks = new Map();
+    items.forEach((item) => {
+      const start = sundayOf(item.date);
+      const week = weeks.get(start) || { start, end: addDays(start, 6), items: [] };
+      week.items.push(item);
+      weeks.set(start, week);
+    });
+    return [...weeks.values()].sort((a, b) => b.start.localeCompare(a.start));
+  }
+
+  function invoiceWeekOpen(start) {
+    const open = state.invoiceWeeksOpen || {};
+    if (Object.prototype.hasOwnProperty.call(open, start)) return open[start];
+    return start === sundayOf(todayISO());
+  }
+
+  function invoiceWeekSection(week) {
+    const toInvoice = week.items.filter((item) => !item.invoiced).length;
+    const overdue = week.items.filter((item) => item.overdue && !item.invoiced).length;
+    const open = invoiceWeekOpen(week.start);
+    const badges = [
+      overdue ? `<span class="pill overdue">${overdue} overdue</span>` : '',
+      toInvoice > overdue ? `<span class="pill to-invoice">${toInvoice} to invoice</span>` : '',
+      toInvoice ? '' : '<span class="pill all-done">All invoiced</span>'
+    ].join('');
+    return `<section class="inv-week${open ? ' open' : ''}">
+      <button type="button" class="inv-week-head" data-action="invoice-week" data-start="${esc(week.start)}" aria-expanded="${open ? 'true' : 'false'}">
+        <span class="inv-chevron" aria-hidden="true">›</span>
+        <span class="inv-week-title"><strong>${esc(weekLabel(week.start, week.end))}</strong><small>${week.items.length} clean${week.items.length === 1 ? '' : 's'}</small></span>
+        <span class="inv-badges">${badges}</span>
+      </button>
+      ${open ? `<ul class="inv-list">${week.items.map(invoiceQueueRow).join('')}</ul>` : ''}
+    </section>`;
   }
 
   function renderInvoices() {
-    if (window.matchMedia('(max-width: 799px)').matches) {
-      view.innerHTML = '<p class="hint">Invoices are on a larger screen.</p>';
-      return;
-    }
     if (!state.invoices) {
       view.innerHTML = '<p class="hint">Loading invoices…</p>';
       if (!state.invoicesLoading) {
@@ -2220,18 +2252,19 @@
     const queue = state.invoices;
     const items = queue.items || [];
     const year = String(queue.end).slice(0, 4);
-    const rows = items.length
-      ? items.map(invoiceQueueRow).join('')
-      : '<tr><td colspan="5">No cleans to invoice. Turn on Invoice for a property on the Properties tab.</td></tr>';
-    view.innerHTML = `<div class="report">
+    const weeks = invoiceWeeks(items);
+    const body = weeks.length
+      ? `<div class="inv-cols" aria-hidden="true"><span>Date</span><span>Property</span><span>Cleaner</span><span>Payment</span><span>Invoice</span></div>${weeks.map(invoiceWeekSection).join('')}`
+      : '<p class="hint">No cleans to invoice. Turn on Invoice for a property on the Properties tab.</p>';
+    view.innerHTML = `<div class="report invoice-queue">
       <h2>Invoices to send</h2>
-      <p class="hint">Completed cleans at properties with Invoice on, ${esc(weekdayName(queue.start))}, ${esc(prettyDate(queue.start))} – ${esc(weekdayName(queue.end))}, ${esc(prettyDate(queue.end))}, ${esc(year)}. Older cleans from the previous four weeks that were never invoiced are flagged Overdue.</p>
-      <div class="report-grid">
+      <p class="hint">Completed cleans at properties with Invoice on, ${esc(weekdayName(queue.start))}, ${esc(prettyDate(queue.start))} – ${esc(weekdayName(queue.end))}, ${esc(prettyDate(queue.end))}, ${esc(year)}. Older cleans from the previous four weeks that were never invoiced are flagged Overdue. Grouped by week, Sunday to Saturday.</p>
+      <div class="report-grid invoice-kpis">
         <div class="report-kpi"><span>To send</span><strong>${Number(queue.toSend) || 0}</strong></div>
         <div class="report-kpi"><span>Overdue</span><strong>${Number(queue.overdue) || 0}</strong></div>
-        <div class="report-kpi"><span>Invoiced this window</span><strong>${items.filter((item) => item.invoiced).length}</strong></div>
+        <div class="report-kpi"><span>Invoiced</span><strong>${items.filter((item) => item.invoiced).length}</strong></div>
       </div>
-      <table class="report-table invoice-queue"><thead><tr><th>Date</th><th>Property</th><th>Cleaner</th><th>Payment</th><th>Invoice</th></tr></thead><tbody>${rows}</tbody></table>
+      ${body}
     </div>`;
   }
 
@@ -2535,6 +2568,12 @@
         state.invoicesLoading = true;
         Promise.resolve(guard(() => loadInvoices())).finally(() => { state.invoicesLoading = false; });
       }
+      return;
+    }
+    if (action === 'invoice-week') {
+      const start = target.dataset.start;
+      state.invoiceWeeksOpen = { ...(state.invoiceWeeksOpen || {}), [start]: !invoiceWeekOpen(start) };
+      renderInvoices();
       return;
     }
     if (action === 'toggle-filters') {

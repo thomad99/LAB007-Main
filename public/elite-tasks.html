@@ -369,15 +369,47 @@
     .report-table th { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
     .report-table tr.on { background: #f0fdf8; }
     .report-table button { border: 0; background: transparent; padding: 0; font-weight: 800; color: var(--green); }
-    .invoice-queue td { vertical-align: middle; }
-    .invoice-queue tr.done td:not(:last-child) { color: var(--muted); }
-    .invoice-queue tr.overdue { background: #fff7f7; }
-    .pill.overdue { background: #fecaca; color: #7f1d1d; margin-left: 8px; }
-    .report-table .invoice-tag { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px; border-radius: 999px; border: 1px solid #d6d3d1; background: #fff; color: var(--ink); font-weight: 800; white-space: nowrap; }
-    .report-table .invoice-tag .box { width: 16px; height: 16px; border-radius: 5px; border: 2px solid #a8a29e; display: inline-block; }
-    .report-table .invoice-tag[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
-    .report-table .invoice-tag[aria-pressed="true"] .box { border-color: #fff; background: #fff; box-shadow: inset 0 0 0 3px var(--green); }
-    .report-table .invoice-tag:disabled { opacity: .85; cursor: not-allowed; }
+    .pill.overdue { background: #fecaca; color: #7f1d1d; }
+    .pill.to-invoice { background: #fef3c7; color: #78350f; }
+    .pill.all-done { background: #dcfce7; color: #14532d; }
+    .inv-cols { display: none; }
+    .inv-week { background: #fff; border: 1px solid var(--line); border-radius: 16px; margin-top: 10px; overflow: hidden; }
+    .inv-week-head { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 10px 14px; border: 0; background: transparent; text-align: left; }
+    .inv-chevron { flex: 0 0 auto; font-size: 1.4rem; line-height: 1; color: var(--muted); transition: transform .15s; }
+    .inv-week.open .inv-chevron { transform: rotate(90deg); }
+    .inv-week-title { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+    .inv-week-title small { color: var(--muted); font-weight: 700; }
+    .inv-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+    .inv-list { list-style: none; margin: 0; padding: 0 10px 10px; display: flex; flex-direction: column; gap: 8px; }
+    .inv-row { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "date pay" "prop prop" "who who" "tag tag"; gap: 4px 10px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+    .inv-row.overdue { background: #fff7f7; border-color: #fecaca; }
+    .inv-row.done .inv-prop, .inv-row.done .inv-who, .inv-row.done .inv-date, .inv-row.done .inv-pay { color: var(--muted); }
+    .inv-date { grid-area: date; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 800; }
+    .inv-prop { grid-area: prop; font-size: 1.05rem; overflow-wrap: anywhere; }
+    .inv-who { grid-area: who; color: var(--muted); font-weight: 650; }
+    .inv-pay { grid-area: pay; font-weight: 800; text-align: right; }
+    .inv-pay-label { color: var(--muted); font-size: 12px; font-weight: 700; }
+    .invoice-tag { grid-area: tag; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin-top: 6px; padding: 8px 16px; border-radius: 999px; border: 1px solid #d6d3d1; background: #fff; color: var(--ink); font-weight: 800; white-space: nowrap; }
+    .invoice-tag .box { width: 18px; height: 18px; border-radius: 5px; border: 2px solid #a8a29e; display: inline-block; }
+    .invoice-tag[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
+    .invoice-tag[aria-pressed="true"] .box { border-color: #fff; background: #fff; box-shadow: inset 0 0 0 3px var(--green); }
+    .invoice-tag:disabled { opacity: .85; cursor: not-allowed; }
+    @media (max-width: 799px) {
+      .invoice-kpis { gap: 8px; }
+      .invoice-kpis .report-kpi { padding: 10px; }
+      .invoice-kpis .report-kpi span { font-size: 11px; }
+      .invoice-kpis .report-kpi strong { font-size: 1.6rem; }
+      .inv-week-head { flex-wrap: wrap; }
+      .inv-badges { width: 100%; justify-content: flex-start; padding-left: 26px; }
+    }
+    @media (min-width: 800px) {
+      .inv-cols, .inv-row { grid-template-columns: 130px minmax(0, 1.4fr) minmax(0, 1fr) 90px 170px; grid-template-areas: "date prop who pay tag"; align-items: center; }
+      .inv-cols { display: grid; gap: 0 10px; padding: 14px 24px 0; color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+      .inv-row { gap: 0 10px; padding: 8px 12px; }
+      .inv-pay { text-align: left; }
+      .inv-pay-label { display: none; }
+      .invoice-tag { margin-top: 0; min-height: 42px; justify-self: start; }
+    }
     .code-box { background: #f0fdf8; border: 1px solid #bbf7d0; border-radius: 16px; padding: 14px; margin: 12px 0; }
     .code-box span { color: var(--muted); font-size: 13px; font-weight: 800; text-transform: uppercase; }
     .code-box strong { display: block; font-size: 32px; letter-spacing: .04em; margin: 4px 0 8px; word-break: break-word; }
