@@ -433,7 +433,7 @@
   function visibleJobs() {
     const jobs = (state.data && state.data.jobs) || [];
     return jobs.filter((job) => {
-      if (state.filter === 'needs') return job.status === 'scheduled';
+      if (state.filter === 'needs') return !job.personal && job.status === 'scheduled';
       if (state.filter !== 'all') return jobStaffIds(job).includes(state.filter);
       return true;
     });
@@ -511,7 +511,7 @@
 
   function filterChoices() {
     const list = people().filter((person) => person.active || (state.data.jobs || []).some((job) => jobStaffIds(job).includes(person.id)));
-    const waiting = (state.data.jobs || []).filter((job) => job.status === 'scheduled').length;
+    const waiting = (state.data.jobs || []).filter((job) => !job.personal && job.status === 'scheduled').length;
     return [
       ['all', 'All'],
       ['needs', waiting ? `Waiting Ack (${waiting})` : 'Waiting Ack'],
@@ -742,7 +742,22 @@
     return String(job.staffName || '').split(',').map((name) => firstName(name)).filter(Boolean).join(', ');
   }
 
+  function personalText(job) {
+    return String(job.description || '').trim() || 'Personal time';
+  }
+
+  function renderPersonalEvent(job) {
+    const text = personalText(job);
+    const who = cleanerFirstNames(job);
+    const label = `Personal: ${text}${who ? `, ${who}` : ''}`;
+    return `<button type="button" class="gcal-event personal" data-action="open-job" data-id="${esc(job.id)}" data-time="${esc(job.startTime)}" title="${esc(label)}" aria-label="${esc(label)}">
+      <span${who ? '' : ' class="wrap2"'}>${esc(text)}</span>
+      ${who ? `<span>${esc(who)}</span>` : ''}
+    </button>`;
+  }
+
   function renderEvent(job) {
+    if (job.personal) return renderPersonalEvent(job);
     const tone = job.status === 'acknowledged' || job.status === 'completed' ? job.status : 'scheduled';
     const place = placeLabel(job);
     const who = cleanerFirstNames(job);
@@ -786,7 +801,10 @@
       box.innerHTML = '<p class="hint">No properties yet. Add one below.</p>';
       return;
     }
-    box.innerHTML = list.map((property) => `<article class="prop-card">
+    box.innerHTML = list.map((property) => property.personal ? `<article class="prop-card personal">
+      <h3>Personal <span class="pill personal">Built in</span></h3>
+      <p class="hint">Pick Personal in Add a clean to block time that is not a clean. Personal time has no address, payment or invoice, and is left out of clean counts, billing, invoices and cleaner alerts.</p>
+    </article>` : `<article class="prop-card">
       <h3>${esc(property.propertyName || property.label || property.name || 'Property')}</h3>
       <div class="detail-grid">
         <div class="detail-tile wide"><span class="tile-label">Address</span><strong class="pre">${property.address ? esc(property.address) : 'No address'}</strong></div>
@@ -968,11 +986,67 @@
     state.recurrencePicked = true;
     openSheet(jobForm({ mode: 'edit', ...job }));
     prepareJobForm();
-    if (job.propertyId) pickProperty(job.propertyId);
+    if (job.personal) {
+      const own = personalProperty();
+      if (own) pickProperty(own.id);
+    } else if (job.propertyId) pickProperty(job.propertyId);
   }
 
-  function formSection(tone, title, body) {
-    return `<section class="form-section ${tone}"><h3>${esc(title)}</h3>${body}</section>`;
+  function personalProperty() {
+    return ((state.data && state.data.properties) || []).find((item) => item.personal) || null;
+  }
+
+  function clockAfter(start, minutes) {
+    const total = Math.min(23 * 60 + 59, minutesOf(start) + Number(minutes || 0));
+    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+  }
+
+  function formSection(tone, title, body, only, personal) {
+    if (!only) return `<section class="form-section ${tone}"><h3>${esc(title)}</h3>${body}</section>`;
+    const hidden = only === 'personal' ? !personal : personal;
+    return `<section class="form-section ${tone}" data-only="${only}"${hidden ? ' hidden' : ''}><h3>${esc(title)}</h3>${body}</section>`;
+  }
+
+  const STAFF_TEXT = {
+    clean: ['Cleaners', 'Select each cleaner on this clean.'],
+    personal: ['Staff (optional)', 'Usually none. Pick someone only to block their time: booking them on a clean that overlaps asks first. They get no email and nothing to acknowledge.']
+  };
+
+  function setPersonalMode(form, on) {
+    form.dataset.personal = on ? '1' : '0';
+    form.querySelectorAll('[data-only]').forEach((section) => {
+      section.hidden = section.dataset.only === 'personal' ? !on : on;
+    });
+    const text = STAFF_TEXT[on ? 'personal' : 'clean'];
+    const heading = form.querySelector('#staffHeading');
+    const hint = form.querySelector('#staffHint');
+    if (heading) heading.textContent = text[0];
+    if (hint) hint.textContent = text[1];
+    const editing = form.dataset.mode === 'edit';
+    const title = document.getElementById('sheetTitle');
+    if (title) title.textContent = on ? (editing ? 'Edit personal time' : 'Add personal time') : (editing ? 'Edit clean' : 'Add a clean');
+    const submit = form.querySelector('button[type="submit"][data-apply="one"]');
+    if (submit) submit.textContent = on ? 'Save personal time' : (editing ? 'Save this visit' : 'Book cleans');
+    const quick = form.querySelector('#personalQuick');
+    if (quick) quick.hidden = editing || on || form.dataset.propertyMode === 'locked';
+    if (on) keepEndAfterStart(form);
+  }
+
+  function keepEndAfterStart(form) {
+    const start = form.elements.namedItem('startTime').value;
+    const end = form.elements.namedItem('endTime');
+    if (!start || !end) return;
+    if (!end.value || minutesOf(end.value) < minutesOf(start) + 15) end.value = clockAfter(start, 60);
+    updatePersonalLength(form);
+  }
+
+  function updatePersonalLength(form) {
+    const hint = form.querySelector('#personalLength');
+    if (!hint) return;
+    const start = form.elements.namedItem('startTime').value;
+    const end = form.elements.namedItem('endTime').value;
+    const length = start && end ? minutesOf(end) - minutesOf(start) : 0;
+    hint.textContent = length >= 15 ? `${formatRange(start, length)} · ${formatDuration(length)}` : 'End time must be after the start time.';
   }
 
   function repeatChoices(current) {
@@ -991,6 +1065,10 @@
 
   function jobForm(job) {
     const editing = job.mode === 'edit';
+    const personal = job.personal === true;
+    const own = personalProperty();
+    const staffText = STAFF_TEXT[personal ? 'personal' : 'clean'];
+    const endTime = personal ? clockAfter(job.startTime || '10:00', job.durationMinutes) : clockAfter(job.startTime || '10:00', 60);
     const chosen = jobStaffIds(job);
     const minutes = Math.max(0, Number(job.durationMinutes) || 120);
     const hoursPart = Math.min(8, Math.floor(minutes / 60));
@@ -1010,8 +1088,12 @@
           </label>
           <p class="hint">Acknowledging one visit covers every visit on this schedule with the same cleaner. A swapped cleaner acknowledges their own visits.</p>
         </div>`;
-    return `<form id="jobForm" data-mode="${editing ? 'edit' : 'create'}" data-id="${esc(job.id || '')}" data-original-minutes="${minutes}" data-original-deep="${job.deepClean ? '1' : '0'}">
-      ${sheetHead(editing ? 'Edit clean' : 'Add a clean')}
+    const quick = own && !editing
+      ? `<div id="personalQuick"><button type="button" class="pick personal-pick" data-action="pick-property" data-id="${esc(own.id)}"><strong>Personal time</strong><span>Block time that is not a clean</span></button></div>`
+      : '';
+    const title = personal ? (editing ? 'Edit personal time' : 'Add personal time') : (editing ? 'Edit clean' : 'Add a clean');
+    return `<form id="jobForm" data-mode="${editing ? 'edit' : 'create'}" data-personal="${personal ? '1' : '0'}" data-id="${esc(job.id || '')}" data-original-minutes="${minutes}" data-original-deep="${job.deepClean ? '1' : '0'}">
+      ${sheetHead(title)}
       <input type="hidden" name="propertyId" value="${esc(job.propertyId || '')}">
       <input type="hidden" name="staffIds" value="${esc(chosen.join(','))}">
       <input type="hidden" name="recurrence" value="${esc(job.recurrence || 'once')}">
@@ -1023,24 +1105,30 @@
             <input id="propertySearch" type="search" placeholder="Search customers" autocomplete="off">
           </label>
           <div id="propertyChosen"><p class="hint">Search an existing customer.</p></div>
-          <div id="propertyResults"></div>`)}
+          <div id="propertyResults"></div>
+          ${quick}`)}
         ${formSection('tone-date', 'Date', `<input name="date" type="date" required aria-label="Date" value="${esc(job.date || '')}">`)}
         ${formSection('tone-start', 'Start time', `
           ${choiceButtons('time', TIMES.map((time) => [time, formatTime(time)]), job.startTime || '10:00')}
           <input name="startTime" type="time" required value="${esc(job.startTime || '10:00')}" style="margin-top:8px">`)}
         ${formSection('tone-expected', 'Expected clean time', `
           ${choiceButtons('duration', HOUR_CHOICES, matchedHour)}
-          <div class="wheel-pair">${wheelColumn('hours', 8, hoursPart)}${wheelColumn('minutes', 59, minutePart)}</div>`)}
-        ${formSection('tone-cleaners', 'Cleaners', `
-          <p class="hint">Select each cleaner on this clean.</p>
-          ${staffButtons(chosen)}`)}
-        ${formSection('tone-repeat', 'Repeat', repeat)}
+          <div class="wheel-pair">${wheelColumn('hours', 8, hoursPart)}${wheelColumn('minutes', 59, minutePart)}</div>`, 'clean', personal)}
+        ${formSection('tone-expected', 'End time', `
+          <input name="endTime" type="time" aria-label="End time" value="${esc(endTime)}">
+          <p id="personalLength" class="hint" style="margin:8px 0 0"></p>`, 'personal', personal)}
+        <section class="form-section tone-cleaners"><h3 id="staffHeading">${esc(staffText[0])}</h3>
+          <p id="staffHint" class="hint">${esc(staffText[1])}</p>
+          ${staffButtons(chosen)}</section>
+        ${formSection('tone-repeat', 'Repeat', repeat, 'clean', personal)}
         ${formSection('tone-note', 'Note', `<label>Note for this visit<textarea name="visitNote" maxlength="500">${esc(job.visitNote || '')}</textarea></label>
-          ${editing ? '<p class="hint">Changing the time, cleaner, or property asks them to acknowledge again.</p>' : ''}`)}
+          ${editing ? '<p class="hint">Changing the time, cleaner, or property asks them to acknowledge again.</p>' : ''}`, 'clean', personal)}
+        ${formSection('tone-personal', 'Description', `<label>What is this time for?<textarea name="description" maxlength="500" placeholder="Dentist, school pickup, day off…">${esc(job.description || '')}</textarea></label>
+          <p class="hint">Shown on the calendar tile. Personal time is not counted, billed or sent to cleaners.</p>`, 'personal', personal)}
       </div>
       <div class="stack" style="margin-top:14px">
-        <button class="btn primary" type="submit" data-apply="one">${editing ? 'Save this visit' : 'Book cleans'}</button>
-        ${editing && job.seriesId ? '<button class="btn ghost" type="submit" data-apply="future">Save this and future visits</button>' : ''}
+        <button class="btn primary" type="submit" data-apply="one">${personal ? 'Save personal time' : (editing ? 'Save this visit' : 'Book cleans')}</button>
+        ${editing && job.seriesId && !personal ? '<button class="btn ghost" type="submit" data-apply="future">Save this and future visits</button>' : ''}
       </div>
     </form>`;
   }
@@ -1059,6 +1147,7 @@
       }, { passive: true });
     });
     alignWheels(form);
+    if (form.dataset.personal === '1') updatePersonalLength(form);
   }
 
   function alignWheels(form) {
@@ -1186,7 +1275,39 @@
     return letters.toUpperCase() || '?';
   }
 
+  function personalSheet(job) {
+    const menu = MODE === 'manager'
+      ? `<details class="visit-menu"><summary aria-label="More actions">···</summary><div class="visit-menu-list">
+        <button type="button" class="btn ghost" data-action="edit-job" data-id="${esc(job.id)}">Edit</button>
+        <button type="button" class="btn danger" data-action="delete-job" data-id="${esc(job.id)}" data-scope="one" data-personal="1">Delete personal time</button>
+      </div></details>`
+      : '';
+    return `<div class="visit" data-visit="${esc(job.id)}">
+      <div class="visit-top">
+        <div>
+          <p class="visit-date">${esc(visitDate(job.date))}</p>
+          <h2 id="sheetTitle" tabindex="-1">${esc(personalText(job))}</h2>
+        </div>
+        <div class="visit-tools">
+          ${menu}
+          <button type="button" class="visit-close" data-action="close-sheet" aria-label="Close">×</button>
+        </div>
+      </div>
+      <div class="visit-when">
+        <p class="visit-time">${visitIcon('clock')}<span>${esc(formatRange(job.startTime, job.durationMinutes))}</span></p>
+        <span class="pill personal">Personal</span>
+      </div>
+      <div class="visit-cleaner">
+        <span class="visit-avatar">${esc(job.staffName ? initials(job.staffName) : '—')}</span>
+        <div class="grow"><span class="tile-label">Staff time blocked</span><strong>${esc(job.staffName || 'None')}</strong></div>
+      </div>
+      <p class="hint">Personal time is not a clean. It is not counted, billed, invoiced, or sent to cleaners.</p>
+      ${MODE === 'manager' ? `<button type="button" class="visit-done" data-action="edit-job" data-id="${esc(job.id)}">Edit personal time</button>` : ''}
+    </div>`;
+  }
+
   function visitSheet(job) {
+    if (job.personal) return personalSheet(job);
     const place = placeLabel(job);
     const address = String(job.address || '').trim();
     const showAddress = address && address.toLowerCase() !== place.toLowerCase();
@@ -1880,10 +2001,10 @@
       box.innerHTML = '';
       return;
     }
-    const props = (state.data && state.data.properties) || [];
+    const props = ((state.data && state.data.properties) || []).filter((property) => !(property.personal && form.dataset.mode === 'edit'));
     const list = props.filter((property) => `${property.propertyName || ''} ${property.name || ''} ${property.label || ''} ${property.address || ''}`.toLowerCase().includes(q)).slice(0, 12);
-    const matches = list.map((property) => `<button type="button" class="pick" data-action="pick-property" data-id="${esc(property.id)}">
-      <strong>${esc(propertyTitle(property))}</strong><span>${esc(property.address || 'No address')}</span>
+    const matches = list.map((property) => `<button type="button" class="pick${property.personal ? ' personal-pick' : ''}" data-action="pick-property" data-id="${esc(property.id)}">
+      <strong>${esc(property.personal ? 'Personal time' : propertyTitle(property))}</strong><span>${esc(property.personal ? 'Block time that is not a clean' : (property.address || 'No address'))}</span>
     </button>`).join('');
     const add = '<button type="button" class="pick add" data-action="show-add-customer">+ Add customer</button>';
     box.innerHTML = `${matches || '<p class="hint">No matching customer.</p>'}${add}`;
@@ -1926,6 +2047,7 @@
     if (!form) return;
     form.elements.namedItem('propertyId').value = '';
     form.dataset.propertyMode = 'search';
+    setPersonalMode(form, false);
     const searchLabel = document.getElementById('propertySearchLabel');
     if (searchLabel) searchLabel.hidden = false;
     const chosen = document.getElementById('propertyChosen');
@@ -1942,9 +2064,11 @@
   function pickProperty(id) {
     const form = document.getElementById('jobForm');
     if (!form) return;
+    const property = ((state.data && state.data.properties) || []).find((item) => item.id === id);
+    const editing = form.dataset.mode === 'edit';
+    if (property && property.personal && editing && form.dataset.personal !== '1') return toast('Book personal time as a new entry.');
     form.elements.namedItem('propertyId').value = id;
     form.dataset.propertyMode = 'locked';
-    const property = ((state.data && state.data.properties) || []).find((item) => item.id === id);
     const searchLabel = document.getElementById('propertySearchLabel');
     if (searchLabel) searchLabel.hidden = true;
     const search = document.getElementById('propertySearch');
@@ -1952,6 +2076,19 @@
     const results = document.getElementById('propertyResults');
     if (results) results.innerHTML = '';
     const chosen = document.getElementById('propertyChosen');
+    if (property && property.personal) {
+      if (chosen) {
+        chosen.innerHTML = `<div class="pick on personal-pick"><strong>Personal time</strong><span>Not a clean. No address, payment or invoice.</span></div>
+          ${editing ? '' : '<button type="button" class="btn ghost small" data-action="clear-property">Change</button>'}`;
+      }
+      if (!editing && form.dataset.personal !== '1') {
+        setStaff(form, []);
+        state.staffPicked = false;
+      }
+      setPersonalMode(form, true);
+      return;
+    }
+    setPersonalMode(form, false);
     if (property && chosen) {
       chosen.innerHTML = `<div class="pick on">
         <strong>${esc(propertyTitle(property))}</strong>
@@ -1970,7 +2107,43 @@
     }
   }
 
+  async function submitPersonal(form) {
+    const body = {
+      propertyId: form.elements.namedItem('propertyId').value,
+      staffIds: selectedStaff(form),
+      date: form.elements.namedItem('date').value,
+      startTime: form.elements.namedItem('startTime').value,
+      endTime: form.elements.namedItem('endTime').value,
+      description: form.elements.namedItem('description').value,
+      allowClash: form.dataset.allowClash === '1'
+    };
+    if (!body.date || !body.startTime) return toast('Choose a date and start time.');
+    if (!body.endTime || minutesOf(body.endTime) < minutesOf(body.startTime) + 15) {
+      return toast('End time must be at least 15 minutes after the start time.');
+    }
+    const editing = form.dataset.mode === 'edit';
+    try {
+      if (editing) {
+        await api(`/api/elite-tasks/jobs/${encodeURIComponent(form.dataset.id)}`, { method: 'PATCH', body: JSON.stringify(body) });
+      } else {
+        await api('/api/elite-tasks/jobs', { method: 'POST', body: JSON.stringify(body) });
+      }
+    } catch (err) {
+      if (err.status === 409) {
+        showClash(form, err.message, 'one');
+        return;
+      }
+      throw err;
+    }
+    closeSheet();
+    toast(editing ? 'Personal time updated.' : 'Personal time saved.');
+    if (editing) includeDates(body.date, body.date);
+    else showBooked(body.date, body.date);
+    await loadWeek(editing ? { keepScroll: true } : {});
+  }
+
   async function submitJob(form, applyTo) {
+    if (form.dataset.personal === '1') return submitPersonal(form);
     const body = {
       propertyId: form.elements.namedItem('propertyId').value,
       staffIds: selectedStaff(form),
@@ -2158,7 +2331,10 @@
         const ahead = document.getElementById('aheadBox');
         if (ahead) ahead.hidden = target.dataset.value === 'once';
       }
-      if (target.dataset.group === 'time') form.elements.namedItem('startTime').value = target.dataset.value;
+      if (target.dataset.group === 'time') {
+        form.elements.namedItem('startTime').value = target.dataset.value;
+        if (form.dataset.personal === '1') keepEndAfterStart(form);
+      }
       if (target.dataset.group === 'duration') {
         const total = Number(target.dataset.value);
         form.elements.namedItem('durationMinutes').value = String(total);
@@ -2369,7 +2545,10 @@
     }
     if (action === 'delete-job') {
       const future = target.dataset.scope === 'future';
-      if (!window.confirm(future ? 'Remove this clean and every later visit in the series?' : 'Remove this clean?')) return;
+      const question = target.dataset.personal === '1'
+        ? 'Remove this personal time?'
+        : future ? 'Remove this clean and every later visit in the series?' : 'Remove this clean?';
+      if (!window.confirm(question)) return;
       guard(async () => {
         await api(`/api/elite-tasks/jobs/${encodeURIComponent(target.dataset.id)}?scope=${future ? 'future' : 'one'}`, { method: 'DELETE' });
         toast('Removed');
@@ -2450,6 +2629,12 @@
     const form = event.target.closest('#jobForm');
     if (!form) return;
     if (event.target.name === 'startTime') setChoice(form, 'time', event.target.value);
+    if ((event.target.name === 'startTime' || event.target.name === 'endTime') && form.dataset.personal === '1') updatePersonalLength(form);
+  });
+
+  document.addEventListener('change', (event) => {
+    const form = event.target.closest && event.target.closest('#jobForm');
+    if (form && form.dataset.personal === '1' && event.target.name === 'startTime') keepEndAfterStart(form);
   });
 
   document.addEventListener('submit', (event) => {
