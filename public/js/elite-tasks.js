@@ -37,6 +37,8 @@
     report: null,
     reportLoading: false,
     reportWeek: sundayOf(todayISO()),
+    propertyPeriod: { kind: 'all', key: '' },
+    propertySort: { key: 'period', dir: 'desc' },
     invoiceMonday: invoiceMonday(todayISO())
   };
 
@@ -784,6 +786,7 @@
         <div class="detail-tile wide"><span class="tile-label">Address</span><strong class="pre">${property.address ? esc(property.address) : 'No address'}</strong></div>
         <div class="detail-tile code"><span class="tile-label">Door code</span><strong>${property.doorCode ? esc(property.doorCode) : 'Not set'}</strong></div>
         <div class="detail-tile"><span class="tile-label">Payment</span><strong>${property.cleanerPay ? esc(property.cleanerPay) : 'Not set'}</strong></div>
+        <div class="detail-tile"><span class="tile-label">Times cleaned</span><strong>${Number(property.cleanedTotal) || 0}</strong></div>
         <div class="detail-tile"><span class="tile-label">Notes</span><strong class="pre">${property.notes ? esc(property.notes) : 'None'}</strong></div>
       </div>
       <div class="row-actions">
@@ -1503,16 +1506,75 @@
     return list;
   }
 
-  function countRows(id, rows, current) {
+  function countRows(id, kind, rows, current) {
     const max = Math.max(1, ...rows.map((row) => row.total));
+    const picked = state.propertyPeriod;
     return `<ol id="${id}" class="count-scroll">${rows.map((row) => {
       const tag = row.key === current ? '<span class="pill now">Current</span>' : row.key > current ? '<span class="pill scheduled">Ahead</span>' : '';
-      return `<li class="count-row${row.key === current ? ' on' : ''}" data-key="${esc(row.key)}">
+      const isPicked = picked.kind === kind && picked.key === row.key;
+      return `<li><button type="button" class="count-row${row.key === current ? ' on' : ''}${isPicked ? ' picked' : ''}" data-action="count-period" data-kind="${kind}" data-key="${esc(row.key)}" aria-pressed="${isPicked ? 'true' : 'false'}">
         <span class="count-label">${esc(row.label)} ${tag}</span>
         <span class="count-bar" aria-hidden="true"><i style="width:${Math.round((row.total / max) * 100)}%"></i></span>
         <strong>${row.total}</strong>
-      </li>`;
+      </button></li>`;
     }).join('')}</ol>`;
+  }
+
+  function selectedPropertyPeriod() {
+    const period = state.propertyPeriod;
+    if (period.kind === 'week') {
+      return { label: weekLabel(period.key, addDays(period.key, 6)), count: (row) => (row.weeks || {})[period.key] || 0 };
+    }
+    if (period.kind === 'month') {
+      return { label: monthLabel(period.key), count: (row) => (row.months || {})[period.key] || 0 };
+    }
+    return { label: 'All time', count: (row) => row.cleaned || 0 };
+  }
+
+  function renderPropertyCounts() {
+    const today = todayISO();
+    const thisWeek = sundayOf(today);
+    const thisMonth = today.slice(0, 7);
+    const picked = state.propertyPeriod;
+    const period = selectedPropertyPeriod();
+    const allTime = picked.kind === 'all';
+    const chips = [
+      ['all', '', 'All time'],
+      ['week', thisWeek, 'This week'],
+      ['week', addDays(thisWeek, -7), 'Past week'],
+      ['month', thisMonth, 'This month'],
+      ['month', addMonths(thisMonth, -1), 'Past month']
+    ].map(([kind, key, label]) => `<button type="button" class="chip${picked.kind === kind && picked.key === key ? ' on' : ''}" data-action="count-period" data-kind="${kind}" data-key="${esc(key)}">${label}</button>`).join('');
+    const rows = ((state.report && state.report.properties) || []).map((row) => ({
+      name: row.name || 'Property',
+      period: period.count(row),
+      cleaned: row.cleaned || 0,
+      booked: row.booked || 0
+    }));
+    const sort = state.propertySort;
+    const sortKey = allTime && sort.key === 'period' ? 'cleaned' : sort.key;
+    const dir = sort.dir === 'asc' ? 1 : -1;
+    rows.sort((a, b) => {
+      const diff = sortKey === 'name' ? a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }) : a[sortKey] - b[sortKey];
+      return diff * dir || a.name.localeCompare(b.name);
+    });
+    const columns = [['name', 'Property'], ...(allTime ? [] : [['period', 'Period']]), ['cleaned', 'All time'], ['booked', 'Booked']];
+    const head = columns.map(([key, label]) => {
+      const on = key === sortKey;
+      const arrow = on ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : '';
+      return `<th aria-sort="${on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button type="button" data-action="property-sort" data-key="${key}">${label}${arrow}</button></th>`;
+    }).join('');
+    const body = rows.length
+      ? rows.map((row) => `<tr><td>${esc(row.name)}</td>${allTime ? '' : `<td><strong>${row.period}</strong></td>`}<td>${allTime ? `<strong>${row.cleaned}</strong>` : row.cleaned}</td><td>${row.booked}</td></tr>`).join('')
+      : `<tr><td colspan="${columns.length}">No properties yet</td></tr>`;
+    const periodTotal = rows.reduce((sum, row) => sum + (allTime ? row.cleaned : row.period), 0);
+    return `<section class="clean-stats">
+      <h2>Properties</h2>
+      <p class="hint">Cleaned means marked Completed. Booked is on the calendar but not completed yet. Pick a period here, or tap a week or month above. Tap a column to sort.</p>
+      <div class="filters">${chips}</div>
+      <p class="hint"><strong>${esc(period.label)}:</strong> ${periodTotal} clean${periodTotal === 1 ? '' : 's'} completed.</p>
+      <div class="table-scroll"><table class="report-table prop-counts"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
+    </section>`;
   }
 
   function renderCleanStats() {
@@ -1542,10 +1604,10 @@
         <div class="report-kpi"><span>In the calendar</span><strong>${Number(report.totalCleans) || 0}</strong><small>All cleans, past and booked</small></div>
       </div>
       <div class="count-lists">
-        <div><h3>Cleans per week</h3>${countRows('weekCounts', weekRows, thisWeek)}</div>
-        <div><h3>Cleans per month</h3>${countRows('monthCounts', monthRows, thisMonth)}</div>
+        <div><h3>Cleans per week</h3>${countRows('weekCounts', 'week', weekRows, thisWeek)}</div>
+        <div><h3>Cleans per month</h3>${countRows('monthCounts', 'month', monthRows, thisMonth)}</div>
       </div>
-    </section>`;
+    </section>${renderPropertyCounts()}`;
   }
 
   function placeCountScroll(saved) {
@@ -1722,6 +1784,7 @@
     if (!property) return;
     openSheet(`<form id="propertyForm" data-id="${esc(property.id)}">
       ${sheetHead('Edit property')}
+      <p class="hint">Cleaned ${Number(property.cleanedTotal) || 0} time${Number(property.cleanedTotal) === 1 ? '' : 's'} (completed cleans).</p>
       <label>Property name<input name="propertyName" type="text" maxlength="160" required value="${esc(property.propertyName || property.label || property.name || '')}"></label>
       <label>Address<textarea name="address" maxlength="1000" rows="4">${esc(property.address || '')}</textarea></label>
       <label>Door code<input name="doorCode" type="text" maxlength="80" autocomplete="off" value="${esc(property.doorCode || '')}"></label>
@@ -2152,6 +2215,22 @@
       const next = addDays(state.reportWeek, action === 'report-next' ? 7 : -7);
       if (next < bounds.min || next > bounds.max) return;
       state.reportWeek = next;
+      renderReports();
+      return;
+    }
+    if (action === 'count-period') {
+      const kind = target.dataset.kind;
+      state.propertyPeriod = kind === 'week' || kind === 'month' ? { kind, key: target.dataset.key } : { kind: 'all', key: '' };
+      renderReports();
+      return;
+    }
+    if (action === 'property-sort') {
+      const key = target.dataset.key;
+      const current = state.propertySort;
+      const shown = state.propertyPeriod.kind === 'all' && current.key === 'period' ? 'cleaned' : current.key;
+      state.propertySort = shown === key
+        ? { key, dir: current.dir === 'asc' ? 'desc' : 'asc' }
+        : { key, dir: key === 'name' ? 'asc' : 'desc' };
       renderReports();
       return;
     }

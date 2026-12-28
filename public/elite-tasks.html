@@ -178,9 +178,18 @@
     .count-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
     .count-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
     .count-scroll { position: relative; list-style: none; margin: 0; padding: 0; max-height: 340px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: #fff; border: 1px solid var(--line); border-radius: 16px; }
-    .count-row { display: grid; grid-template-columns: minmax(0, 1fr) 70px 36px; align-items: center; gap: 10px; min-height: 46px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
-    .count-row:last-child { border-bottom: 0; }
+    .count-scroll li { border-bottom: 1px solid var(--line); }
+    .count-scroll li:last-child { border-bottom: 0; }
+    .count-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 70px 36px; align-items: center; gap: 10px; min-height: 46px; padding: 8px 12px; border: 0; background: transparent; text-align: left; }
+    .count-row:hover { background: #fafaf9; }
     .count-row.on { background: #f0fdf8; }
+    .count-row.picked { box-shadow: inset 4px 0 0 var(--green); background: #e7f6f1; }
+    .table-scroll { max-height: 440px; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+    .table-scroll .report-table { border: 0; border-radius: 0; overflow: visible; }
+    .prop-counts th { position: sticky; top: 0; z-index: 1; background: #fff; box-shadow: inset 0 -1px 0 var(--line); }
+    .prop-counts th button { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); text-align: left; }
+    .prop-counts th[aria-sort="ascending"] button, .prop-counts th[aria-sort="descending"] button { color: var(--green); }
+    .prop-counts td:not(:first-child), .prop-counts th:not(:first-child) { white-space: nowrap; }
     .count-label { min-width: 0; font-weight: 700; font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
     .count-bar { height: 8px; border-radius: 999px; background: #f5f5f4; overflow: hidden; }
     .count-bar i { display: block; height: 100%; background: var(--green); border-radius: 999px; }
@@ -378,6 +387,6 @@
     </div>
   </div>
   <div id="toast" class="toast" hidden></div>
-  <script src="/js/elite-tasks.js?v=87"></script>
+  <script src="/js/elite-tasks.js?v=88"></script>
 </body>
 </html>

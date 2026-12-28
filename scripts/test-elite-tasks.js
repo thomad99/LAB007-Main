@@ -858,6 +858,18 @@ async function testPaymentReport() {
   assert.strictEqual(report.totalCleans, 3);
   assert.deepStrictEqual(report.months, [{ month: '2026-11', total: 3, completed: 0 }]);
   assert.strictEqual(first.completed, 0);
+  const beach = report.properties.find((row) => row.name === 'Beach road');
+  assert.strictEqual(beach.cleaned, 0);
+  assert.strictEqual(beach.booked, 3);
+  await store.setStatus(saturday.assignments[0].jobs[0].id, 'completed');
+  const afterClean = await store.report('2026-11-22');
+  const cleanedBeach = afterClean.properties.find((row) => row.name === 'Beach road');
+  assert.strictEqual(cleanedBeach.cleaned, 1);
+  assert.strictEqual(cleanedBeach.booked, 2);
+  assert.deepStrictEqual(cleanedBeach.weeks, { '2026-11-15': 1 });
+  assert.deepStrictEqual(cleanedBeach.months, { '2026-11': 1 });
+  assert.deepStrictEqual(await store.cleanedTotals(), { beach: 1 });
+  assert.strictEqual(afterClean.months[0].completed, 1);
   const undone = await store.setPayment(created.assignments[0].jobs[0].id, 'none');
   assert.strictEqual(undone.payment, '');
   const cleared = await store.report('2026-11-22');
