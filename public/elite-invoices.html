@@ -135,25 +135,23 @@
       vertical-align: middle;
     }
     #clientsTable th:nth-child(1),
-    #clientsTable td:nth-child(1) { width: 10%; }
+    #clientsTable td:nth-child(1) { width: 11%; }
     #clientsTable th:nth-child(2),
-    #clientsTable td:nth-child(2) { width: 11%; }
+    #clientsTable td:nth-child(2) { width: 13%; }
     #clientsTable th:nth-child(3),
-    #clientsTable td:nth-child(3) { width: 14%; }
+    #clientsTable td:nth-child(3) { width: 16%; }
     #clientsTable th:nth-child(4),
-    #clientsTable td:nth-child(4) { width: 10%; }
+    #clientsTable td:nth-child(4) { width: 15%; }
     #clientsTable th:nth-child(5),
-    #clientsTable td:nth-child(5) { width: 13%; }
+    #clientsTable td:nth-child(5) { width: 12%; }
     #clientsTable th:nth-child(6),
-    #clientsTable td:nth-child(6) { width: 12%; }
+    #clientsTable td:nth-child(6) { width: 10%; }
     #clientsTable th:nth-child(7),
-    #clientsTable td:nth-child(7) { width: 9%; }
+    #clientsTable td:nth-child(7) { width: 5%; }
     #clientsTable th:nth-child(8),
-    #clientsTable td:nth-child(8) { width: 4%; }
+    #clientsTable td:nth-child(8) { width: 5%; }
     #clientsTable th:nth-child(9),
-    #clientsTable td:nth-child(9) { width: 4%; }
-    #clientsTable th:nth-child(10),
-    #clientsTable td:nth-child(10) { width: 13%; }
+    #clientsTable td:nth-child(9) { width: 13%; }
     #clientsTable input[type="text"],
     #clientsTable input[type="number"],
     #clientsTable input[type="email"],
@@ -1294,7 +1292,7 @@
           type="search"
           id="clientSearch"
           list="clientSearchList"
-          placeholder="Type client name, bill to, email, deposit name, or prefix..."
+          placeholder="Type client name, bill to, email, or prefix..."
           autocomplete="off"
         >
         <datalist id="clientSearchList"></datalist>
@@ -1307,7 +1305,6 @@
               <th class="sortable is-active" data-sort="client" title="Sort by Client">Client <span class="sort-ind" aria-hidden="true">▲</span></th>
               <th class="sortable" data-sort="billTo" title="Sort by Bill To Name">Bill To Name <span class="sort-ind" aria-hidden="true"></span></th>
               <th>Email</th>
-              <th>Deposit Name</th>
               <th>Address Lines</th>
               <th>Amount ($)</th>
               <th>Cleaning Date</th>
@@ -2568,7 +2565,7 @@
         updateSortHeaders();
 
         if (!visibleClients.length) {
-          rowsEl.innerHTML = `<tr><td colspan="10" class="empty">${clientSearchQuery.trim() ? 'No clients match your search.' : 'No clients yet. Add one on the Client Database tab.'}</td></tr>`;
+          rowsEl.innerHTML = `<tr><td colspan="9" class="empty">${clientSearchQuery.trim() ? 'No clients match your search.' : 'No clients yet. Add one on the Client Database tab.'}</td></tr>`;
           renderClientFilterOptions();
           return;
         }
@@ -2588,7 +2585,6 @@
               <td>${renderReadOnlyField(client.displayName)}</td>
               <td>${renderReadOnlyField(client.billToName)}</td>
               <td class="email-cell">${renderEmailCell(client.email || '')}</td>
-              <td>${renderReadOnlyField(client.depositName)}</td>
               <td>${renderReadOnlyField(address.replace(/\n/g, ', '))}</td>
               <td>
                 <div class="amount-cell">
