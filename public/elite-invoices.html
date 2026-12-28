@@ -135,23 +135,23 @@
       vertical-align: middle;
     }
     #clientsTable th:nth-child(1),
-    #clientsTable td:nth-child(1) { width: 11%; }
+    #clientsTable td:nth-child(1) { width: 10%; }
     #clientsTable th:nth-child(2),
     #clientsTable td:nth-child(2) { width: 11%; }
     #clientsTable th:nth-child(3),
-    #clientsTable td:nth-child(3) { width: 13%; }
+    #clientsTable td:nth-child(3) { width: 14%; }
     #clientsTable th:nth-child(4),
-    #clientsTable td:nth-child(4) { width: 12%; }
+    #clientsTable td:nth-child(4) { width: 10%; }
     #clientsTable th:nth-child(5),
-    #clientsTable td:nth-child(5) { width: 14%; }
+    #clientsTable td:nth-child(5) { width: 13%; }
     #clientsTable th:nth-child(6),
-    #clientsTable td:nth-child(6) { width: 7%; }
+    #clientsTable td:nth-child(6) { width: 12%; }
     #clientsTable th:nth-child(7),
     #clientsTable td:nth-child(7) { width: 9%; }
     #clientsTable th:nth-child(8),
-    #clientsTable td:nth-child(8) { width: 5%; }
+    #clientsTable td:nth-child(8) { width: 4%; }
     #clientsTable th:nth-child(9),
-    #clientsTable td:nth-child(9) { width: 5%; }
+    #clientsTable td:nth-child(9) { width: 4%; }
     #clientsTable th:nth-child(10),
     #clientsTable td:nth-child(10) { width: 13%; }
     #clientsTable input[type="text"],
@@ -186,6 +186,118 @@
       line-height: normal;
       padding: 0 6px;
     }
+    #clientsTable .ro-field {
+      display: block;
+      width: 100%;
+      height: 38px;
+      line-height: 36px;
+      padding: 0 8px;
+      border-radius: 6px;
+      border: 1px dashed rgba(215, 173, 75, .18);
+      color: var(--text);
+      font-size: .82rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      box-sizing: border-box;
+      cursor: default;
+    }
+    #clientsTable .ro-field.is-empty { color: rgba(255, 255, 255, .4); }
+    #clientsTable .copy-email {
+      width: 100%;
+      height: 38px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(215, 173, 75, .45);
+      background: rgba(215, 173, 75, .08);
+      color: var(--text);
+      font: inherit;
+      font-size: .82rem;
+      text-align: left;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #clientsTable .copy-email:hover,
+    #clientsTable .copy-email:focus-visible {
+      border-color: var(--gold);
+      background: rgba(215, 173, 75, .16);
+      outline: none;
+    }
+    #clientsTable .copy-email .copy-email-text {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #clientsTable .copy-email .copy-icon { flex: none; color: var(--gold); }
+    #clientsTable .copy-email.copied {
+      border-color: #3fae6a;
+      background: rgba(63, 174, 106, .16);
+      color: #6fd394;
+    }
+    #clientsTable .copy-email.copied .copy-icon { color: #6fd394; }
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 18px 0 8px;
+    }
+    .section-head h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      color: var(--gold);
+    }
+    .section-sub {
+      margin: 2px 0 0;
+      font-size: .8rem;
+      color: rgba(255, 255, 255, .6);
+    }
+    .section-actions { display: flex; gap: 8px; }
+    #invoiceClientsTable {
+      table-layout: fixed;
+      min-width: 1100px;
+    }
+    #invoiceClientsTable th,
+    #invoiceClientsTable td {
+      padding: 8px 5px;
+      font-size: .82rem;
+      vertical-align: middle;
+    }
+    #invoiceClientsTable th:nth-child(1) { width: 14%; }
+    #invoiceClientsTable th:nth-child(2) { width: 16%; }
+    #invoiceClientsTable th:nth-child(3) { width: 19%; }
+    #invoiceClientsTable th:nth-child(4) { width: 14%; }
+    #invoiceClientsTable th:nth-child(5) { width: 20%; }
+    #invoiceClientsTable th:nth-child(6) { width: 6%; }
+    #invoiceClientsTable th:nth-child(7) { width: 6%; }
+    #invoiceClientsTable th:nth-child(8) { width: 5%; }
+    #invoiceClientsTable input,
+    #invoiceClientsTable textarea {
+      width: 100%;
+      min-height: 38px;
+      padding: 6px 8px;
+      margin: 0;
+      border-radius: 6px;
+      border: 1px solid rgba(215, 173, 75, .25);
+      background: #0d0d0d;
+      color: var(--text);
+      font: inherit;
+      font-size: .82rem;
+      box-sizing: border-box;
+    }
+    #invoiceClientsTable textarea { resize: vertical; line-height: 1.25; }
+    #invoiceClientsTable input:focus,
+    #invoiceClientsTable textarea:focus {
+      outline: none;
+      border-color: var(--gold);
+    }
+    #invoiceClientsTable .icon-btn { width: 34px; height: 34px; padding: 0; }
     #clientsTable .actions {
       display: flex;
       flex-wrap: nowrap;
@@ -1169,7 +1281,6 @@
         <button type="button" class="btn-secondary" id="bankTab">Bank Deposits</button>
         <button type="button" class="btn-secondary" id="weeklyTab">Billing Totals</button>
         <button type="button" class="btn-secondary" id="contractsTab">Contracts</button>
-        <button type="button" class="btn" id="addClientBtn">Add Client</button>
         <button type="button" class="btn-secondary" id="saveBtn">Save Changes</button>
       </div>
     </header>
@@ -1209,8 +1320,8 @@
         </table>
       </div>
       <p class="hint">
-        <strong>Deposit Name</strong> is the text you expect to see on the customer's bank deposit.
-        Save Changes before matching a statement on the Bank Deposits tab.
+        Only <strong>Amount</strong> and <strong>Cleaning Date</strong> change here; click Save Changes to keep a new default amount.
+        Click an email to copy it. Edit client details or add clients on the <strong>Client Database</strong> tab.
       </p>
     </section>
 
@@ -1227,6 +1338,38 @@
         <datalist id="clientFullSearchList"></datalist>
         <p class="client-search-meta" id="clientFullSearchMeta"></p>
       </div>
+      <div class="section-head">
+        <div>
+          <h2>Invoice Clients</h2>
+          <p class="section-sub">Name, bill-to, email and numbering used on invoices. Edit here, then Save.</p>
+        </div>
+        <div class="section-actions">
+          <button type="button" class="btn" id="addClientBtn">Add Client</button>
+          <button type="button" class="btn-secondary" id="saveInvoiceClientsBtn">Save</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="invoiceClientsTable">
+          <thead>
+            <tr>
+              <th>Client</th>
+              <th>Bill To Name</th>
+              <th>Email</th>
+              <th>Deposit Name</th>
+              <th>Address Lines</th>
+              <th>Prefix</th>
+              <th>Next #</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="invoiceClientRows"></tbody>
+        </table>
+      </div>
+      <div class="section-head">
+        <div>
+          <h2>Full Client List</h2>
+        </div>
+      </div>
       <div class="table-wrap">
         <table id="clientFullTable">
           <thead id="clientFullHead"></thead>
@@ -1234,7 +1377,7 @@
         </table>
       </div>
       <p class="hint">
-        Full client list from <strong>Client List NEW</strong>. <strong>Deposit Name</strong> is the text you expect on the customer's bank deposit, and you can edit it here or on the Create Invoices tab.
+        Full client list from <strong>Client List NEW</strong>. It is a separate list from Invoice Clients above; changes here do not change invoices. <strong>Deposit Name</strong> is the text you expect on the customer's bank deposit.
         Use <strong>Images</strong> (right column) to view or upload property photos from phone or PC.
         Use <strong>Edit</strong> to change any field, then <strong>Save</strong>. Data is private, password protected, and not indexed by search engines.
       </p>
@@ -1446,6 +1589,9 @@
       const statusEl = document.getElementById('status');
       const saveBtn = document.getElementById('saveBtn');
       const addClientBtn = document.getElementById('addClientBtn');
+      const saveInvoiceClientsBtn = document.getElementById('saveInvoiceClientsBtn');
+      const invoiceClientRowsEl = document.getElementById('invoiceClientRows');
+      let invoiceClientsDirty = false;
       const clientsTab = document.getElementById('clientsTab');
       const clientFullTab = document.getElementById('clientFullTab');
       const invoicesTab = document.getElementById('invoicesTab');
@@ -1736,9 +1882,15 @@
         weeklyTab.classList.toggle('active', isWeekly);
         contractsTab.classList.toggle('active', isContracts);
         saveBtn.style.display = isClients ? '' : 'none';
-        addClientBtn.style.display = isClients ? '' : 'none';
+        if (isClients) renderClientRows();
+        if (!isClientFull && invoiceClientsDirty) {
+          setStatus('Invoice Clients has unsaved changes. Go back to Client Database and click Save.', true);
+        }
         if (isInvoices) loadInvoices().catch((err) => setStatus(err.message, true));
-        if (isClientFull) loadClientFull().catch((err) => setStatus(err.message, true));
+        if (isClientFull) {
+          renderInvoiceClientRows();
+          loadClientFull().catch((err) => setStatus(err.message, true));
+        }
         if (isWeekly) {
           weekCursor = normalizeDashCursor(easternLocalDate());
           loadWeeklyDashboard().catch((err) => setStatus(err.message, true));
@@ -1766,10 +1918,12 @@
           defaultAmount: 0,
           lineItems: [],
           invoicePrefix: '',
-          nextSequence: 0
+          nextSequence: 0,
+          isNew: true
         });
-        renderClientRows();
-        const row = rowsEl.querySelector(`tr[data-id="${id}"]`);
+        invoiceClientsDirty = true;
+        renderInvoiceClientRows();
+        const row = invoiceClientRowsEl.querySelector(`tr[data-id="${id}"]`);
         if (row) {
           row.scrollIntoView({ behavior: 'smooth', block: 'center' });
           const nameInput = row.querySelector('[data-field="displayName"]');
@@ -1778,25 +1932,160 @@
             nameInput.select();
           }
         }
-        setStatus('New client added. Fill in details and click Save Changes.');
+        setStatus('New client added. Fill in details and click Save.');
+      }
+
+      function renderInvoiceClientRows() {
+        if (!invoiceClientRowsEl) return;
+        const visible = clients
+          .filter((client) => client.isNew || clientMatchesSearch(client, clientFullSearchQuery))
+          .slice()
+          .sort((a, b) => {
+            if (a.isNew !== b.isNew) return a.isNew ? 1 : -1;
+            return String(a.displayName || '').localeCompare(String(b.displayName || ''), undefined, { sensitivity: 'base' });
+          });
+        if (!visible.length) {
+          invoiceClientRowsEl.innerHTML = `<tr><td colspan="8" class="empty">${clientFullSearchQuery.trim() ? 'No invoice clients match your search.' : 'No invoice clients yet. Click Add Client.'}</td></tr>`;
+          return;
+        }
+        invoiceClientRowsEl.innerHTML = visible.map((client) => `
+          <tr data-id="${escapeHtml(client.id)}">
+            <td><input type="text" data-field="displayName" value="${escapeHtml(client.displayName || '')}" aria-label="Client"></td>
+            <td><input type="text" data-field="billToName" value="${escapeHtml(client.billToName || '')}" aria-label="Bill To Name"></td>
+            <td><input type="email" data-field="email" value="${escapeHtml(client.email || '')}" placeholder="client@email.com" aria-label="Email"></td>
+            <td><input type="text" data-field="depositName" maxlength="120" value="${escapeHtml(client.depositName || '')}" placeholder="Name on bank deposit" aria-label="Deposit Name"></td>
+            <td><textarea data-field="billToLines" rows="2" aria-label="Address Lines">${escapeHtml((client.billToLines || []).join('\n'))}</textarea></td>
+            <td><input class="prefix" type="text" data-field="invoicePrefix" value="${escapeHtml(client.invoicePrefix || '')}" placeholder="MV" aria-label="Prefix"></td>
+            <td><input class="amount" type="number" min="0" max="9999" step="1" data-field="nextSequence" value="${Number(client.nextSequence || 0)}" aria-label="Next #"></td>
+            <td class="actions">
+              <button type="button" class="icon-btn danger" data-action="delete-client" title="Delete client">🗑</button>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      function applyInvoiceClientField(field) {
+        const tr = field.closest('tr[data-id]');
+        const client = tr && clients.find((c) => c.id === tr.dataset.id);
+        if (!client) return;
+        const key = field.dataset.field;
+        const raw = field.value;
+        if (key === 'billToLines') {
+          client.billToLines = raw.split('\n').map((line) => line.trim()).filter(Boolean);
+        } else if (key === 'nextSequence') {
+          client.nextSequence = Number(raw || 0);
+        } else if (key === 'invoicePrefix') {
+          client.invoicePrefix = raw.trim().toUpperCase();
+        } else {
+          client[key] = raw.trim();
+        }
+        invoiceClientsDirty = true;
+      }
+
+      async function saveInvoiceClients(button) {
+        captureCreateRowEdits();
+        if (button) button.disabled = true;
+        setStatus('Saving invoice clients...');
+        try {
+          const res = await apiFetch('/api/elite-invoices/clients', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(clients)
+          });
+          if (res.status === 401) {
+            sessionStorage.removeItem(AUTH_KEY);
+            showLogin('Session expired. Enter password again.');
+            return;
+          }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || 'Save failed');
+          clients = data.clients || clients.map(({ isNew, ...rest }) => rest);
+          invoiceClientsDirty = false;
+          renderInvoiceClientRows();
+          renderClientRows();
+          setStatus('Invoice clients saved.');
+          window.setTimeout(() => setStatus(''), 1800);
+        } catch (err) {
+          setStatus(err.message || 'Save failed', true);
+        } finally {
+          if (button) button.disabled = false;
+        }
+      }
+
+      function captureCreateRowEdits() {
+        Array.from(rowsEl.querySelectorAll('tr[data-id]')).forEach((row) => {
+          const client = clients.find((c) => c.id === row.dataset.id);
+          if (client) client.defaultAmount = readRow(row).defaultAmount;
+        });
+      }
+
+      async function writeClipboard(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+          try {
+            await navigator.clipboard.writeText(text);
+            return true;
+          } catch (_) { /* fall back below */ }
+        }
+        const temp = document.createElement('textarea');
+        temp.value = text;
+        temp.setAttribute('readonly', '');
+        temp.style.position = 'fixed';
+        temp.style.top = '-1000px';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        temp.select();
+        temp.setSelectionRange(0, text.length);
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+        temp.remove();
+        return ok;
+      }
+
+      const COPY_ICON = '<svg class="copy-icon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+
+      function renderEmailCell(email) {
+        const value = String(email || '').trim();
+        if (!value) return '<span class="ro-field is-empty" title="Add an email on the Client Database tab">No email</span>';
+        return `<button type="button" class="copy-email" data-action="copy-email" data-email="${escapeHtml(value)}" title="Click to copy ${escapeHtml(value)}" aria-label="Copy email ${escapeHtml(value)}"><span class="copy-email-text">${escapeHtml(value)}</span>${COPY_ICON}</button>`;
+      }
+
+      function renderReadOnlyField(value, extraClass) {
+        const text = String(value || '').trim();
+        return text
+          ? `<span class="ro-field${extraClass ? ' ' + extraClass : ''}" title="${escapeHtml(text)}">${escapeHtml(text)}</span>`
+          : `<span class="ro-field is-empty${extraClass ? ' ' + extraClass : ''}">—</span>`;
+      }
+
+      async function copyClientEmail(button) {
+        const email = String(button.dataset.email || '').trim();
+        if (!email) return;
+        const ok = await writeClipboard(email);
+        if (!ok) {
+          window.prompt('Copy this email address:', email);
+          return;
+        }
+        const label = button.querySelector('.copy-email-text');
+        button.classList.add('copied');
+        if (label) label.textContent = '\u2713 Copied';
+        setStatus(`Copied ${email}`);
+        window.clearTimeout(button._copyTimer);
+        button._copyTimer = window.setTimeout(() => {
+          button.classList.remove('copied');
+          if (label) label.textContent = email;
+          setStatus('');
+        }, 1400);
       }
 
       function readRow(row) {
+        const client = clients.find((c) => c.id === row.dataset.id) || {};
+        const { isNew, ...saved } = client;
         return {
+          ...saved,
           id: row.dataset.id,
-          displayName: row.querySelector('[data-field="displayName"]').value.trim(),
-          billToName: row.querySelector('[data-field="billToName"]').value.trim(),
-          email: row.querySelector('[data-field="email"]').value.trim(),
-          depositName: row.querySelector('[data-field="depositName"]').value.trim(),
-          billToLines: row.querySelector('[data-field="billToLines"]').value
-            .split('\n')
-            .map((line) => line.trim())
-            .filter(Boolean),
+          billToLines: client.billToLines || [],
+          lineItems: client.lineItems || [],
           defaultAmount: roundMoney(row.querySelector('[data-field="defaultAmount"]').value || 0),
-          lineItems: (clients.find((c) => c.id === row.dataset.id) || {}).lineItems || [],
-          serviceDate: inputDateToServiceDate(row.querySelector('[data-field="serviceDate"]').value),
-          invoicePrefix: row.querySelector('[data-field="invoicePrefix"]').value.trim().toUpperCase(),
-          nextSequence: Number(row.querySelector('[data-field="nextSequence"]').value || 0)
+          serviceDate: inputDateToServiceDate(row.querySelector('[data-field="serviceDate"]').value)
         };
       }
 
@@ -2258,10 +2547,16 @@
             return [row.dataset.id, input ? input.value : ''];
           })
         );
+        const existingAmounts = new Map(
+          Array.from(rowsEl.querySelectorAll('tr[data-id]')).map((row) => {
+            const input = row.querySelector('[data-field="defaultAmount"]');
+            return [row.dataset.id, input ? input.value : ''];
+          })
+        );
         const sortKey = clientSortMode === 'billTo' ? 'billToName' : 'displayName';
         const dir = clientSortDir === 'desc' ? -1 : 1;
         const visibleClients = clients
-          .filter((client) => clientMatchesSearch(client, clientSearchQuery))
+          .filter((client) => !client.isNew && clientMatchesSearch(client, clientSearchQuery))
           .slice()
           .sort((a, b) =>
             dir *
@@ -2273,7 +2568,7 @@
         updateSortHeaders();
 
         if (!visibleClients.length) {
-          rowsEl.innerHTML = `<tr><td colspan="10" class="empty">${clientSearchQuery.trim() ? 'No clients match your search.' : 'No clients yet. Click Add Client.'}</td></tr>`;
+          rowsEl.innerHTML = `<tr><td colspan="10" class="empty">${clientSearchQuery.trim() ? 'No clients match your search.' : 'No clients yet. Add one on the Client Database tab.'}</td></tr>`;
           renderClientFilterOptions();
           return;
         }
@@ -2283,18 +2578,18 @@
           const nextLabel = String(client.nextSequence || 0).padStart(4, '0');
           const cleaningDefault = cleaningDateDefault(client);
           const cleaningDate = existingDates.get(client.id) || cleaningDefault.value;
-          const amount = Number(
-            (client.lineItems && client.lineItems.length
-              ? sumLineItems(client.lineItems)
-              : client.defaultAmount) || 0
-          );
+          const hasLines = Boolean(client.lineItems && client.lineItems.length);
+          const keptAmount = hasLines ? '' : existingAmounts.get(client.id);
+          const amount = keptAmount !== undefined && keptAmount !== ''
+            ? keptAmount
+            : Number((hasLines ? sumLineItems(client.lineItems) : client.defaultAmount) || 0);
           return `
             <tr data-id="${escapeHtml(client.id)}">
-              <td><input type="text" data-field="displayName" value="${escapeHtml(client.displayName)}"></td>
-              <td><input type="text" data-field="billToName" value="${escapeHtml(client.billToName)}"></td>
-              <td><input type="email" data-field="email" value="${escapeHtml(client.email || '')}" placeholder="client@email.com"></td>
-              <td><input type="text" data-field="depositName" maxlength="120" value="${escapeHtml(client.depositName || '')}" placeholder="Name on bank deposit"></td>
-              <td><textarea data-field="billToLines" rows="1">${escapeHtml(address)}</textarea></td>
+              <td>${renderReadOnlyField(client.displayName)}</td>
+              <td>${renderReadOnlyField(client.billToName)}</td>
+              <td class="email-cell">${renderEmailCell(client.email || '')}</td>
+              <td>${renderReadOnlyField(client.depositName)}</td>
+              <td>${renderReadOnlyField(address.replace(/\n/g, ', '))}</td>
               <td>
                 <div class="amount-cell">
                   <input class="amount" type="number" min="0" step="0.01" data-field="defaultAmount" value="${moneyInputValue(amount)}" ${client.lineItems && client.lineItems.length ? 'readonly title="Managed by detailed billing lines"' : ''}>
@@ -2302,12 +2597,11 @@
                 </div>
               </td>
               <td><input class="cleaning-date" type="date" data-field="serviceDate" title="${escapeHtml(cleaningDefault.title)}" value="${escapeHtml(cleaningDate)}"></td>
-              <td><input class="prefix" type="text" data-field="invoicePrefix" value="${escapeHtml(client.invoicePrefix || '')}" placeholder="MV"></td>
-              <td><input class="amount" type="number" min="0" max="9999" step="1" data-field="nextSequence" value="${Number(client.nextSequence || 0)}" title="Next invoice suffix ${nextLabel}"></td>
+              <td>${renderReadOnlyField(client.invoicePrefix)}</td>
+              <td><span class="ro-field" title="Next invoice suffix ${nextLabel}">${Number(client.nextSequence || 0)}</span></td>
               <td class="actions">
                 <button type="button" class="btn btn-small" data-action="create">Create</button>
                 <button type="button" class="btn-secondary btn-small" data-action="email">Email</button>
-                <button type="button" class="icon-btn danger" data-action="delete-client" title="Delete client">🗑</button>
               </td>
             </tr>
           `;
@@ -2657,7 +2951,9 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Save failed');
         clients = data.clients || clients;
+        invoiceClientsDirty = false;
         renderClientRows();
+        renderInvoiceClientRows();
         setStatus('Saved.');
         setTimeout(() => setStatus(''), 1800);
       }
@@ -2924,12 +3220,14 @@
         }
         button.disabled = true;
         try {
-          // Capture unsaved row edits for other clients before delete.
-          const rowUpdates = new Map(
-            Array.from(rowsEl.querySelectorAll('tr[data-id]')).map((row) => [row.dataset.id, readRow(row)])
-          );
-          clients = clients.map((c) => rowUpdates.get(c.id) || c);
-
+          captureCreateRowEdits();
+          if (client.isNew) {
+            clients = clients.filter((c) => c.id !== clientId);
+            renderInvoiceClientRows();
+            setStatus(`Removed ${label}.`);
+            setTimeout(() => setStatus(''), 1800);
+            return;
+          }
           const res = await apiFetch('/api/elite-invoices/clients/' + encodeURIComponent(clientId), {
             method: 'DELETE'
           });
@@ -2937,6 +3235,7 @@
           if (!res.ok) throw new Error(data.error || 'Delete failed');
           clients = clients.filter((c) => c.id !== clientId);
           renderClientRows();
+          renderInvoiceClientRows();
           setStatus(`Deleted ${data.displayName || label}.`);
           setTimeout(() => setStatus(''), 1800);
         } catch (err) {
@@ -3208,6 +3507,11 @@
       }
 
       rowsEl.addEventListener('click', (event) => {
+        const copyBtn = event.target.closest('[data-action="copy-email"]');
+        if (copyBtn) {
+          copyClientEmail(copyBtn);
+          return;
+        }
         const btn = event.target.closest(
           '[data-action="create"], [data-action="email"], [data-action="edit-lines"], [data-action="delete-client"]'
         );
@@ -3218,6 +3522,15 @@
         else if (btn.dataset.action === 'delete-client') deleteClient(clientId, btn);
         else createInvoice(clientId, btn);
       });
+
+      invoiceClientRowsEl.addEventListener('input', (event) => {
+        if (event.target.matches('[data-field]')) applyInvoiceClientField(event.target);
+      });
+      invoiceClientRowsEl.addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-action="delete-client"]');
+        if (btn) deleteClient(btn.closest('tr').dataset.id, btn);
+      });
+      saveInvoiceClientsBtn.addEventListener('click', () => saveInvoiceClients(saveInvoiceClientsBtn));
 
       invoiceRowsEl.addEventListener('click', (event) => {
         const row = event.target.closest('tr[data-id]');
@@ -3601,6 +3914,7 @@
       clientFullSearch.addEventListener('input', () => {
         clientFullSearchQuery = clientFullSearch.value;
         renderClientFullRows();
+        renderInvoiceClientRows();
       });
 
       filterSearch.addEventListener('input', () => {
