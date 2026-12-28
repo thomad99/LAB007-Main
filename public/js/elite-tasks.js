@@ -462,6 +462,7 @@
     if (state.screen === 'properties' && MODE === 'manager') renderProperties();
     else if (state.screen === 'staff' && MODE === 'manager') renderStaff();
     else if (state.screen === 'reports' && MODE === 'manager') renderReports();
+    else if (state.screen === 'invoices' && MODE === 'manager') renderInvoices();
     else renderWeek();
   }
 
@@ -476,7 +477,7 @@
     }
     const main = [['week', 'Tasks'], ['properties', 'Properties'], ['staff', 'Staff'], ['reports', 'Reports']];
     const button = ([id, label]) => `<button type="button" data-action="screen" data-screen="${id}" class="${state.screen === id ? 'on' : ''}">${label}</button>`;
-    tabs.innerHTML = main.map(button).join('');
+    tabs.innerHTML = main.concat([['invoices', 'Invoices']]).map(button).join('');
     const handle = `<button type="button" class="bottom-handle" data-action="toggle-menu" aria-expanded="${menuOpen ? 'true' : 'false'}" aria-label="${menuOpen ? 'Close menu' : 'Open menu'}"><span></span></button>`;
     bottomNav.classList.toggle('open', menuOpen);
     bottomNav.innerHTML = menuOpen
@@ -716,6 +717,10 @@
   window.addEventListener('resize', () => {
     if (state.screen === 'reports') {
       renderReports();
+      return;
+    }
+    if (state.screen === 'invoices') {
+      renderInvoices();
       return;
     }
     layoutCalendar();
@@ -1761,6 +1766,54 @@
     placeCountScroll(scroll);
   }
 
+  async function loadInvoices() {
+    state.invoices = await api(`/api/elite-tasks/invoices?today=${encodeURIComponent(todayISO())}`);
+    if (state.screen === 'invoices') renderInvoices();
+  }
+
+  function invoiceQueueRow(item) {
+    const label = item.paid ? 'Paid' : (item.invoiced ? 'Invoiced' : 'Mark invoiced');
+    const title = item.paid ? 'Paid. Undo the payment in Reports first.' : (item.invoiced ? 'Click to undo' : 'Mark this invoice as sent');
+    return `<tr class="${item.invoiced ? 'done' : ''}${item.overdue ? ' overdue' : ''}">
+      <td>${esc(weekdayName(item.date).slice(0, 3))}, ${esc(prettyDate(item.date))}${item.overdue ? '<span class="pill overdue">Overdue</span>' : ''}</td>
+      <td>${esc(item.propertyName)}</td>
+      <td>${esc(item.staffName || 'Unassigned')}</td>
+      <td>${item.price ? esc(item.price) : '—'}</td>
+      <td><button type="button" class="invoice-tag" data-action="payment" data-id="${esc(item.id)}" data-payment="${item.invoiced ? 'none' : 'invoiced'}" aria-pressed="${item.invoiced ? 'true' : 'false'}" title="${esc(title)}"${item.paid ? ' disabled' : ''}><span class="box" aria-hidden="true"></span>${label}</button></td>
+    </tr>`;
+  }
+
+  function renderInvoices() {
+    if (window.matchMedia('(max-width: 799px)').matches) {
+      view.innerHTML = '<p class="hint">Invoices are on a larger screen.</p>';
+      return;
+    }
+    if (!state.invoices) {
+      view.innerHTML = '<p class="hint">Loading invoices…</p>';
+      if (!state.invoicesLoading) {
+        state.invoicesLoading = true;
+        Promise.resolve(guard(() => loadInvoices())).finally(() => { state.invoicesLoading = false; });
+      }
+      return;
+    }
+    const queue = state.invoices;
+    const items = queue.items || [];
+    const year = String(queue.end).slice(0, 4);
+    const rows = items.length
+      ? items.map(invoiceQueueRow).join('')
+      : '<tr><td colspan="5">No cleans to invoice. Turn on Invoice for a property on the Properties tab.</td></tr>';
+    view.innerHTML = `<div class="report">
+      <h2>Invoices to send</h2>
+      <p class="hint">Completed cleans at properties with Invoice on, ${esc(weekdayName(queue.start))}, ${esc(prettyDate(queue.start))} – ${esc(weekdayName(queue.end))}, ${esc(prettyDate(queue.end))}, ${esc(year)}. Older cleans from the previous four weeks that were never invoiced are flagged Overdue.</p>
+      <div class="report-grid">
+        <div class="report-kpi"><span>To send</span><strong>${Number(queue.toSend) || 0}</strong></div>
+        <div class="report-kpi"><span>Overdue</span><strong>${Number(queue.overdue) || 0}</strong></div>
+        <div class="report-kpi"><span>Invoiced this window</span><strong>${items.filter((item) => item.invoiced).length}</strong></div>
+      </div>
+      <table class="report-table invoice-queue"><thead><tr><th>Date</th><th>Property</th><th>Cleaner</th><th>Payment</th><th>Invoice</th></tr></thead><tbody>${rows}</tbody></table>
+    </div>`;
+  }
+
   function openBlock(date) {
     const staffChoices = MODE === 'manager' ? `<label>Cleaner</label>${choiceButtons('staffId', activePeople().map((person) => [person.id, person.name]), state.filter !== 'all' && state.filter !== 'needs' ? state.filter : '')}` : '';
     openSheet(`<form id="blockForm">
@@ -2004,6 +2057,10 @@
       if (state.screen === 'reports' && state.report && !state.reportLoading) {
         state.reportLoading = true;
         Promise.resolve(guard(() => loadReport())).finally(() => { state.reportLoading = false; });
+      }
+      if (state.screen === 'invoices' && state.invoices && !state.invoicesLoading) {
+        state.invoicesLoading = true;
+        Promise.resolve(guard(() => loadInvoices())).finally(() => { state.invoicesLoading = false; });
       }
       return;
     }
@@ -2267,7 +2324,10 @@
         });
         await loadWeek({ keepScroll: true });
         if (state.screen === 'reports') await loadReport();
-        else openJob(id);
+        else if (state.screen === 'invoices') {
+          toast(payment === 'invoiced' ? 'Marked invoiced' : 'Invoice mark removed');
+          await loadInvoices();
+        } else openJob(id);
       });
       return;
     }

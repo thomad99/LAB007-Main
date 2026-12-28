@@ -293,6 +293,15 @@
     .report-table th { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
     .report-table tr.on { background: #f0fdf8; }
     .report-table button { border: 0; background: transparent; padding: 0; font-weight: 800; color: var(--green); }
+    .invoice-queue td { vertical-align: middle; }
+    .invoice-queue tr.done td:not(:last-child) { color: var(--muted); }
+    .invoice-queue tr.overdue { background: #fff7f7; }
+    .pill.overdue { background: #fecaca; color: #7f1d1d; margin-left: 8px; }
+    .report-table .invoice-tag { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px; border-radius: 999px; border: 1px solid #d6d3d1; background: #fff; color: var(--ink); font-weight: 800; white-space: nowrap; }
+    .report-table .invoice-tag .box { width: 16px; height: 16px; border-radius: 5px; border: 2px solid #a8a29e; display: inline-block; }
+    .report-table .invoice-tag[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
+    .report-table .invoice-tag[aria-pressed="true"] .box { border-color: #fff; background: #fff; box-shadow: inset 0 0 0 3px var(--green); }
+    .report-table .invoice-tag:disabled { opacity: .85; cursor: not-allowed; }
     .code-box { background: #f0fdf8; border: 1px solid #bbf7d0; border-radius: 16px; padding: 14px; margin: 12px 0; }
     .code-box span { color: var(--muted); font-size: 13px; font-weight: 800; text-transform: uppercase; }
     .code-box strong { display: block; font-size: 32px; letter-spacing: .04em; margin: 4px 0 8px; word-break: break-word; }

@@ -9,6 +9,8 @@ const {
   addDays,
   mondayOf,
   invoiceMonday,
+  invoiceWindowStart,
+  buildInvoiceQueue,
   occurrenceDates,
   buildProperties,
   buildManagementCustomers,
@@ -613,6 +615,33 @@ async function testHttp() {
     assert.ok(propsCsv.split('\r\n').some((line) => line.includes(',Enabled,')));
     const staffCsv = await fetch(`${base}/api/elite-tasks/export/properties.csv`, { headers: { 'x-elite-tasks-token': sarah.token } });
     assert.strictEqual(staffCsv.status, 401);
+    const doneJob = seen.jobs[0];
+    const queueUrl = `${base}/api/elite-tasks/invoices?today=${addDays(doneJob.date, 1)}`;
+    assert.strictEqual(doneJob.payment, 'invoiced');
+    const undoRes = await fetch(`${base}/api/elite-tasks/jobs/${doneJob.id}/payment`, { method: 'POST', headers, body: JSON.stringify({ payment: 'none' }) });
+    assert.strictEqual(undoRes.status, 200);
+    const queue = await (await fetch(queueUrl, { headers })).json();
+    assert.ok(queue.items.some((item) => item.id === doneJob.id && item.invoiced === false && item.invoicedAt === null));
+    const staffQueue = await fetch(queueUrl, { headers: { 'x-elite-tasks-token': sarah.token } });
+    assert.strictEqual(staffQueue.status, 401);
+    const staffMark = await fetch(`${base}/api/elite-tasks/jobs/${doneJob.id}/payment`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-elite-tasks-token': sarah.token },
+      body: JSON.stringify({ payment: 'invoiced' })
+    });
+    assert.strictEqual(staffMark.status, 401);
+    const markRes = await fetch(`${base}/api/elite-tasks/jobs/${doneJob.id}/payment`, { method: 'POST', headers, body: JSON.stringify({ payment: 'invoiced' }) });
+    assert.strictEqual(markRes.status, 200);
+    const marked = await (await fetch(queueUrl, { headers })).json();
+    assert.ok(marked.items.some((item) => item.id === doneJob.id && item.invoiced === true && item.invoicedAt));
+    const markedMine = await (await fetch(`${base}/api/elite-tasks/me?from=2026-11-16&to=2026-12-31&today=2026-11-16`, {
+      headers: { 'x-elite-tasks-token': sarah.token }
+    })).json();
+    const mineDone = markedMine.jobs.find((item) => item.id === doneJob.id);
+    assert.ok(mineDone);
+    assert.strictEqual(mineDone.payment, undefined);
+    assert.strictEqual(mineDone.invoicedAt, undefined);
+    assert.ok(!/invoice/i.test(JSON.stringify(markedMine)));
     const refreshedRes = await fetch(`${base}/api/elite-tasks/week?from=2026-11-16&to=2026-11-22&today=2026-11-16`, { headers });
     const refreshed = await refreshedRes.json();
     assert.strictEqual(refreshed.jobs[0].doorCode, '4321');
@@ -828,6 +857,50 @@ async function testAssignmentEmail() {
   }
 }
 
+function testInvoiceQueue() {
+  assert.strictEqual(invoiceWindowStart('2026-12-28'), '2026-12-22');
+  assert.strictEqual(invoiceWindowStart('2026-12-29'), '2026-12-22');
+  assert.strictEqual(invoiceWindowStart('2026-12-30'), '2026-12-29');
+  assert.strictEqual(invoiceWindowStart('2027-01-03'), '2026-12-29');
+  const staff = [{ id: 's1', name: 'Sarah' }, { id: 's2', name: 'Jill' }];
+  const customers = [
+    { id: 'beach', name: 'Beach road', propertyName: 'Beach road', cleanerPay: '120', invoice: true },
+    { id: 'bay', name: 'Bay house', propertyName: 'Bay house', cleanerPay: '', invoice: true },
+    { id: 'off', name: 'No invoice', propertyName: 'No invoice', invoice: false }
+  ];
+  const job = (id, propertyId, date, extra) => ({ id, propertyId, date, startTime: '10:00', status: 'completed', staffId: 's1', staffIds: ['s1'], payment: '', ...extra });
+  const jobs = [
+    job('in-late', 'beach', '2026-12-27', { startTime: '09:00', staffIds: ['s1', 's2'] }),
+    job('in-early', 'bay', '2026-12-22'),
+    job('in-done', 'beach', '2026-12-24', { payment: 'invoiced', invoicedAt: '2026-12-25T00:00:00.000Z' }),
+    job('in-paid', 'beach', '2026-12-23', { payment: 'paid' }),
+    job('booked', 'beach', '2026-12-26', { status: 'scheduled' }),
+    job('acked', 'beach', '2026-12-26', { status: 'acknowledged' }),
+    job('future', 'beach', '2026-12-29'),
+    job('not-invoice', 'off', '2026-12-23'),
+    job('overdue', 'beach', '2026-12-15'),
+    job('old-done', 'beach', '2026-12-16', { payment: 'invoiced' }),
+    job('too-old', 'beach', '2026-11-23')
+  ];
+  const queue = buildInvoiceQueue(jobs, staff, customers, '2026-12-28');
+  assert.strictEqual(queue.start, '2026-12-22');
+  assert.strictEqual(queue.end, '2026-12-28');
+  assert.strictEqual(queue.overdueFrom, '2026-11-24');
+  assert.deepStrictEqual(queue.items.map((item) => item.id), ['overdue', 'in-early', 'in-paid', 'in-done', 'in-late']);
+  assert.strictEqual(queue.toSend, 3);
+  assert.strictEqual(queue.overdue, 1);
+  const byId = Object.fromEntries(queue.items.map((item) => [item.id, item]));
+  assert.strictEqual(byId.overdue.overdue, true);
+  assert.strictEqual(byId['in-early'].overdue, false);
+  assert.strictEqual(byId['in-late'].staffName, 'Sarah, Jill');
+  assert.strictEqual(byId['in-late'].price, '120');
+  assert.strictEqual(byId['in-early'].price, '');
+  assert.strictEqual(byId['in-done'].invoiced, true);
+  assert.strictEqual(byId['in-paid'].invoiced, true);
+  assert.strictEqual(byId['in-paid'].paid, true);
+  assert.strictEqual(byId['in-late'].invoiced, false);
+}
+
 async function testPaymentReport() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elite-tasks-report-'));
   const store = createStore(dir);
@@ -999,6 +1072,7 @@ async function main() {
   await testManagementCopy();
   await testExtraProperties();
   await testPaymentReport();
+  testInvoiceQueue();
   await testDeleteStaff();
   await testHttp();
   await testAssignmentEmail();
