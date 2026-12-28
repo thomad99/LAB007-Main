@@ -171,6 +171,30 @@
     .report-kpi { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
     .report-kpi span { color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
     .report-kpi strong { display: block; margin-top: 4px; font-size: 2rem; }
+    .report-kpi small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 650; }
+    .clean-stats { margin-bottom: 28px; }
+    .clean-stats h2 { margin: 18px 0 8px; }
+    .clean-stats h3 { margin: 14px 0 8px; font-size: 1rem; }
+    .count-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
+    .count-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .count-scroll { position: relative; list-style: none; margin: 0; padding: 0; max-height: 340px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: #fff; border: 1px solid var(--line); border-radius: 16px; }
+    .count-row { display: grid; grid-template-columns: minmax(0, 1fr) 70px 36px; align-items: center; gap: 10px; min-height: 46px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+    .count-row:last-child { border-bottom: 0; }
+    .count-row.on { background: #f0fdf8; }
+    .count-label { min-width: 0; font-weight: 700; font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .count-bar { height: 8px; border-radius: 999px; background: #f5f5f4; overflow: hidden; }
+    .count-bar i { display: block; height: 100%; background: var(--green); border-radius: 999px; }
+    .count-row strong { text-align: right; font-size: 1.1rem; }
+    .pill.now { background: var(--green); color: #fff; min-height: 22px; }
+    .count-label .pill { min-height: 22px; }
+    @media (max-width: 1000px) { .count-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 799px) {
+      .count-grid { grid-template-columns: 1fr 1fr; }
+      .count-grid .report-kpi:last-child { grid-column: 1 / -1; }
+      .count-grid .report-kpi strong { font-size: 1.6rem; }
+      .count-lists { grid-template-columns: 1fr; }
+      .count-scroll { max-height: 300px; }
+    }
     .report-export { display: none; gap: 10px; flex-wrap: wrap; margin: 0 0 18px; }
     .report-export .btn { min-height: 42px; padding: 8px 14px; }
     .invoice-report { margin-bottom: 28px; }
@@ -354,6 +378,6 @@
     </div>
   </div>
   <div id="toast" class="toast" hidden></div>
-  <script src="/js/elite-tasks.js?v=86"></script>
+  <script src="/js/elite-tasks.js?v=87"></script>
 </body>
 </html>

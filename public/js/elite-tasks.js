@@ -472,9 +472,9 @@
       menuOpen = false;
       return;
     }
-    const main = [['week', 'Tasks'], ['properties', 'Properties'], ['staff', 'Staff']];
+    const main = [['week', 'Tasks'], ['properties', 'Properties'], ['staff', 'Staff'], ['reports', 'Reports']];
     const button = ([id, label]) => `<button type="button" data-action="screen" data-screen="${id}" class="${state.screen === id ? 'on' : ''}">${label}</button>`;
-    tabs.innerHTML = main.concat([['reports', 'Reports']]).map(button).join('');
+    tabs.innerHTML = main.map(button).join('');
     const handle = `<button type="button" class="bottom-handle" data-action="toggle-menu" aria-expanded="${menuOpen ? 'true' : 'false'}" aria-label="${menuOpen ? 'Close menu' : 'Open menu'}"><span></span></button>`;
     bottomNav.classList.toggle('open', menuOpen);
     bottomNav.innerHTML = menuOpen
@@ -1486,6 +1486,90 @@
     return `${prettyDate(start)}, ${startYear} – ${prettyDate(end)}, ${endYear}`;
   }
 
+  function addMonths(key, months) {
+    const [year, month] = String(key).split('-').map(Number);
+    return new Date(Date.UTC(year, month - 1 + months, 1)).toISOString().slice(0, 7);
+  }
+
+  function monthLabel(key) {
+    const [year, month] = String(key).split('-').map(Number);
+    return `${MONTHS[month - 1]} ${year}`;
+  }
+
+  function countRange(keys, current, step) {
+    const sorted = keys.concat(current).sort();
+    const list = [];
+    for (let key = sorted[sorted.length - 1]; key >= sorted[0]; key = step(key, -1)) list.push(key);
+    return list;
+  }
+
+  function countRows(id, rows, current) {
+    const max = Math.max(1, ...rows.map((row) => row.total));
+    return `<ol id="${id}" class="count-scroll">${rows.map((row) => {
+      const tag = row.key === current ? '<span class="pill now">Current</span>' : row.key > current ? '<span class="pill scheduled">Ahead</span>' : '';
+      return `<li class="count-row${row.key === current ? ' on' : ''}" data-key="${esc(row.key)}">
+        <span class="count-label">${esc(row.label)} ${tag}</span>
+        <span class="count-bar" aria-hidden="true"><i style="width:${Math.round((row.total / max) * 100)}%"></i></span>
+        <strong>${row.total}</strong>
+      </li>`;
+    }).join('')}</ol>`;
+  }
+
+  function renderCleanStats() {
+    const report = state.report || {};
+    const today = todayISO();
+    const thisWeek = sundayOf(today);
+    const lastWeek = addDays(thisWeek, -7);
+    const thisMonth = today.slice(0, 7);
+    const lastMonth = addMonths(thisMonth, -1);
+    const weeks = new Map((report.weeks || []).map((week) => [week.start, week]));
+    const months = new Map((report.months || []).map((month) => [month.month, month]));
+    const weekOf = (start) => weeks.get(start) || { total: 0, completed: 0 };
+    const monthOf = (key) => months.get(key) || { total: 0, completed: 0 };
+    const tile = (label, row, when) => `<div class="report-kpi"><span>${label}</span><strong>${row.total}</strong><small>${esc(when)}</small><small>${row.completed} completed</small></div>`;
+    const weekRows = countRange([...weeks.keys()], thisWeek, (key, n) => addDays(key, n * 7))
+      .map((start) => ({ key: start, label: weekLabel(start, addDays(start, 6)), total: weekOf(start).total }));
+    const monthRows = countRange([...months.keys()], thisMonth, addMonths)
+      .map((key) => ({ key, label: monthLabel(key), total: monthOf(key).total }));
+    return `<section class="clean-stats">
+      <h2>Clean counts</h2>
+      <p class="hint">Every booked clean on the calendar counts once, scheduled or completed. Weeks run Sunday through Saturday. Deleted cleans are gone from the calendar and do not count.</p>
+      <div class="count-grid">
+        ${tile('This week', weekOf(thisWeek), weekLabel(thisWeek, addDays(thisWeek, 6)))}
+        ${tile('Past week', weekOf(lastWeek), weekLabel(lastWeek, addDays(lastWeek, 6)))}
+        ${tile('This month', monthOf(thisMonth), monthLabel(thisMonth))}
+        ${tile('Past month', monthOf(lastMonth), monthLabel(lastMonth))}
+        <div class="report-kpi"><span>In the calendar</span><strong>${Number(report.totalCleans) || 0}</strong><small>All cleans, past and booked</small></div>
+      </div>
+      <div class="count-lists">
+        <div><h3>Cleans per week</h3>${countRows('weekCounts', weekRows, thisWeek)}</div>
+        <div><h3>Cleans per month</h3>${countRows('monthCounts', monthRows, thisMonth)}</div>
+      </div>
+    </section>`;
+  }
+
+  function placeCountScroll(saved) {
+    ['weekCounts', 'monthCounts'].forEach((id) => {
+      const list = document.getElementById(id);
+      if (!list) return;
+      if (saved[id] != null) {
+        list.scrollTop = saved[id];
+        return;
+      }
+      const current = list.querySelector('.count-row.on');
+      if (current) list.scrollTop = Math.max(0, current.offsetTop - list.clientHeight / 2 + current.offsetHeight / 2);
+    });
+  }
+
+  function countScrollPositions() {
+    const saved = {};
+    ['weekCounts', 'monthCounts'].forEach((id) => {
+      const list = document.getElementById(id);
+      if (list) saved[id] = list.scrollTop;
+    });
+    return saved;
+  }
+
   function reportBounds() {
     const weeks = (state.report && state.report.weeks) || [];
     const today = sundayOf(todayISO());
@@ -1553,16 +1637,18 @@
   }
 
   function renderReports() {
-    if (window.matchMedia('(max-width: 799px)').matches) {
-      view.innerHTML = '<p class="hint">Reports are for a larger screen.</p>';
-      return;
-    }
     if (!state.report) {
       view.innerHTML = '<p class="hint">Loading report…</p>';
       if (!state.reportLoading) {
         state.reportLoading = true;
         Promise.resolve(guard(() => loadReport())).finally(() => { state.reportLoading = false; });
       }
+      return;
+    }
+    const scroll = countScrollPositions();
+    if (window.matchMedia('(max-width: 799px)').matches) {
+      view.innerHTML = `${renderCleanStats()}<p class="hint">Invoices, payments and exports are on a larger screen.</p>`;
+      placeCountScroll(scroll);
       return;
     }
     const bounds = reportBounds();
@@ -1583,7 +1669,7 @@
     view.innerHTML = `<div class="report-export">
       <button type="button" class="btn ghost" data-action="export-properties">Export properties CSV</button>
       <button type="button" class="btn ghost" data-action="export-calendar">Export calendar CSV</button>
-    </div>${renderInvoiceReport()}<div class="report">
+    </div>${renderCleanStats()}${renderInvoiceReport()}<div class="report">
       <div class="week-nav">
         <button type="button" class="btn ghost week-arrow" data-action="report-prev" aria-label="Previous report week" ${week.start <= bounds.min ? 'disabled' : ''}>‹</button>
         <strong>${esc(weekLabel(week.start, week.end))}</strong>
@@ -1602,6 +1688,7 @@
       <h2>Past weeks</h2>
       <table class="report-table"><thead><tr><th>Week</th><th>Total cleans</th><th>Cleans per cleaner</th><th>Outstanding</th><th>Paid</th></tr></thead><tbody>${history || '<tr><td colspan="5">No cleans yet</td></tr>'}</tbody></table>
     </div>`;
+    placeCountScroll(scroll);
   }
 
   function openBlock(date) {
@@ -1840,6 +1927,10 @@
       menuOpen = false;
       state.screen = target.dataset.screen;
       render();
+      if (state.screen === 'reports' && state.report && !state.reportLoading) {
+        state.reportLoading = true;
+        Promise.resolve(guard(() => loadReport())).finally(() => { state.reportLoading = false; });
+      }
       return;
     }
     if (action === 'toggle-filters') {

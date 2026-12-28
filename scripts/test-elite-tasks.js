@@ -855,6 +855,9 @@ async function testPaymentReport() {
   const later = report.weeks.find((week) => week.start === '2026-11-22');
   assert.strictEqual(later.total, 1);
   assert.strictEqual(later.outstandingCount, 0);
+  assert.strictEqual(report.totalCleans, 3);
+  assert.deepStrictEqual(report.months, [{ month: '2026-11', total: 3, completed: 0 }]);
+  assert.strictEqual(first.completed, 0);
   const undone = await store.setPayment(created.assignments[0].jobs[0].id, 'none');
   assert.strictEqual(undone.payment, '');
   const cleared = await store.report('2026-11-22');
