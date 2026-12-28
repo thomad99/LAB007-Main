@@ -237,6 +237,8 @@
     .count-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
     .table-scroll { max-height: 440px; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
     .table-scroll .report-table { border: 0; border-radius: 0; overflow: visible; }
+    .prop-count-search { max-width: 360px; margin: 8px 0 4px; }
+    .detail-tile .hint { display: block; margin-top: 2px; font-size: 12px; }
     .prop-counts th { position: sticky; top: 0; z-index: 1; background: #fff; box-shadow: inset 0 -1px 0 var(--line); }
     .prop-counts th button { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); text-align: left; }
     .prop-counts th[aria-sort="ascending"] button, .prop-counts th[aria-sort="descending"] button { color: var(--green); }
@@ -470,6 +472,6 @@
     </div>
   </div>
   <div id="toast" class="toast" hidden></div>
-  <script src="/js/elite-tasks.js?v=92"></script>
+  <script src="/js/elite-tasks.js?v=93"></script>
 </body>
 </html>
