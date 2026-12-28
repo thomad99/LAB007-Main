@@ -748,11 +748,9 @@
 
   function renderPersonalEvent(job) {
     const text = personalText(job);
-    const who = cleanerFirstNames(job);
-    const label = `Personal: ${text}${who ? `, ${who}` : ''}`;
+    const label = `Personal: ${text}`;
     return `<button type="button" class="gcal-event personal" data-action="open-job" data-id="${esc(job.id)}" data-time="${esc(job.startTime)}" title="${esc(label)}" aria-label="${esc(label)}">
-      <span${who ? '' : ' class="wrap2"'}>${esc(text)}</span>
-      ${who ? `<span>${esc(who)}</span>` : ''}
+      <span class="wrap2">${esc(text)}</span>
     </button>`;
   }
 
@@ -1007,21 +1005,11 @@
     return `<section class="form-section ${tone}" data-only="${only}"${hidden ? ' hidden' : ''}><h3>${esc(title)}</h3>${body}</section>`;
   }
 
-  const STAFF_TEXT = {
-    clean: ['Cleaners', 'Select each cleaner on this clean.'],
-    personal: ['Staff (optional)', 'Usually none. Pick someone only to block their time: booking them on a clean that overlaps asks first. They get no email and nothing to acknowledge.']
-  };
-
   function setPersonalMode(form, on) {
     form.dataset.personal = on ? '1' : '0';
     form.querySelectorAll('[data-only]').forEach((section) => {
       section.hidden = section.dataset.only === 'personal' ? !on : on;
     });
-    const text = STAFF_TEXT[on ? 'personal' : 'clean'];
-    const heading = form.querySelector('#staffHeading');
-    const hint = form.querySelector('#staffHint');
-    if (heading) heading.textContent = text[0];
-    if (hint) hint.textContent = text[1];
     const editing = form.dataset.mode === 'edit';
     const title = document.getElementById('sheetTitle');
     if (title) title.textContent = on ? (editing ? 'Edit personal time' : 'Add personal time') : (editing ? 'Edit clean' : 'Add a clean');
@@ -1067,7 +1055,6 @@
     const editing = job.mode === 'edit';
     const personal = job.personal === true;
     const own = personalProperty();
-    const staffText = STAFF_TEXT[personal ? 'personal' : 'clean'];
     const endTime = personal ? clockAfter(job.startTime || '10:00', job.durationMinutes) : clockAfter(job.startTime || '10:00', 60);
     const chosen = jobStaffIds(job);
     const minutes = Math.max(0, Number(job.durationMinutes) || 120);
@@ -1117,14 +1104,14 @@
         ${formSection('tone-expected', 'End time', `
           <input name="endTime" type="time" aria-label="End time" value="${esc(endTime)}">
           <p id="personalLength" class="hint" style="margin:8px 0 0"></p>`, 'personal', personal)}
-        <section class="form-section tone-cleaners"><h3 id="staffHeading">${esc(staffText[0])}</h3>
-          <p id="staffHint" class="hint">${esc(staffText[1])}</p>
-          ${staffButtons(chosen)}</section>
+        ${formSection('tone-cleaners', 'Cleaners', `
+          <p class="hint">Select each cleaner on this clean.</p>
+          ${staffButtons(chosen)}`, 'clean', personal)}
         ${formSection('tone-repeat', 'Repeat', repeat, 'clean', personal)}
         ${formSection('tone-note', 'Note', `<label>Note for this visit<textarea name="visitNote" maxlength="500">${esc(job.visitNote || '')}</textarea></label>
           ${editing ? '<p class="hint">Changing the time, cleaner, or property asks them to acknowledge again.</p>' : ''}`, 'clean', personal)}
-        ${formSection('tone-personal', 'Description', `<label>What is this time for?<textarea name="description" maxlength="500" placeholder="Dentist, school pickup, day off…">${esc(job.description || '')}</textarea></label>
-          <p class="hint">Shown on the calendar tile. Personal time is not counted, billed or sent to cleaners.</p>`, 'personal', personal)}
+        ${formSection('tone-note', 'Description', `<label>What is this time for?<textarea name="description" maxlength="500" placeholder="Dentist, school pickup, day off…">${esc(job.description || '')}</textarea></label>
+          <p class="hint">Shown on the calendar tile and blocks Petra's time. Personal time is not counted, billed or sent to cleaners.</p>`, 'personal', personal)}
       </div>
       <div class="stack" style="margin-top:14px">
         <button class="btn primary" type="submit" data-apply="one">${personal ? 'Save personal time' : (editing ? 'Save this visit' : 'Book cleans')}</button>
@@ -1299,7 +1286,7 @@
       </div>
       <div class="visit-cleaner">
         <span class="visit-avatar">${esc(job.staffName ? initials(job.staffName) : '—')}</span>
-        <div class="grow"><span class="tile-label">Staff time blocked</span><strong>${esc(job.staffName || 'None')}</strong></div>
+        <div class="grow"><span class="tile-label">Time blocked for</span><strong>${esc(job.staffName || 'None')}</strong></div>
       </div>
       <p class="hint">Personal time is not a clean. It is not counted, billed, invoiced, or sent to cleaners.</p>
       ${MODE === 'manager' ? `<button type="button" class="visit-done" data-action="edit-job" data-id="${esc(job.id)}">Edit personal time</button>` : ''}
@@ -2110,7 +2097,6 @@
   async function submitPersonal(form) {
     const body = {
       propertyId: form.elements.namedItem('propertyId').value,
-      staffIds: selectedStaff(form),
       date: form.elements.namedItem('date').value,
       startTime: form.elements.namedItem('startTime').value,
       endTime: form.elements.namedItem('endTime').value,
@@ -2203,7 +2189,7 @@
     box.innerHTML = `<p><strong>Already booked</strong></p><p>${esc(message)}</p>
       <div class="stack">
         <button type="button" class="btn primary" data-action="clash-continue">Continue anyway</button>
-        <button type="button" class="btn ghost" data-action="clash-change">Change cleaner</button>
+        <button type="button" class="btn ghost" data-action="clash-change">${form.dataset.personal === '1' ? 'Change time' : 'Change cleaner'}</button>
       </div>`;
     box.scrollIntoView({ block: 'nearest' });
   }
@@ -2302,8 +2288,8 @@
       const box = target.closest('#clashBox');
       if (form) form.dataset.allowClash = '';
       if (box) box.remove();
-      const cleaner = form && form.querySelector('[data-action="toggle-cleaner"]');
-      if (cleaner) cleaner.focus();
+      const next = form && form.querySelector(form.dataset.personal === '1' ? 'input[name="startTime"]' : '[data-action="toggle-cleaner"]');
+      if (next) next.focus();
       return;
     }
     if (action === 'open-settings') {

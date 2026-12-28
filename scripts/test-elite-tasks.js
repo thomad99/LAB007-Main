@@ -887,6 +887,7 @@ async function testPersonalTime() {
     assert.strictEqual(personal[0].invoice, false);
     const beach = week.properties.find((item) => item.propertyName === 'Beach road');
     const sarah = week.staff.find((person) => person.name === 'Sarah');
+    const petra = week.staff.find((person) => person.name === 'Petra');
     assert.strictEqual((await fetch(`${base}/api/elite-tasks/properties/${personal[0].id}`, { method: 'DELETE', headers })).status, 400);
     assert.strictEqual((await fetch(`${base}/api/elite-tasks/properties/${personal[0].id}`, { method: 'PUT', headers, body: JSON.stringify({ invoice: true }) })).status, 400);
     await fetch(`${base}/api/elite-tasks/properties/${beach.id}`, { method: 'PUT', headers, body: JSON.stringify({ invoice: true }) });
@@ -896,6 +897,8 @@ async function testPersonalTime() {
     const clean = await post({ propertyId: beach.id, staffIds: [sarah.id], date: '2026-11-18', startTime: '10:00', durationMinutes: 120, recurrence: 'once' });
     assert.strictEqual(clean.status, 201);
     assert.strictEqual(sent.length, 1);
+    const petraClean = await post({ propertyId: beach.id, staffIds: [petra.id], date: '2026-11-18', startTime: '11:00', durationMinutes: 60, recurrence: 'once' });
+    assert.strictEqual(petraClean.status, 201);
 
     const own = await post({ propertyId: personal[0].id, date: '2026-11-18', startTime: '13:00', endTime: '14:30', description: 'Dentist' });
     assert.strictEqual(own.status, 201);
@@ -908,38 +911,42 @@ async function testPersonalTime() {
     const overlap = { propertyId: personal[0].id, staffIds: [sarah.id], date: '2026-11-18', startTime: '11:00', endTime: '12:00', description: 'School run' };
     const clash = await post(overlap);
     assert.strictEqual(clash.status, 409);
-    assert.match((await clash.json()).error, /Sarah is already booked/);
+    assert.match((await clash.json()).error, /Petra is already booked/);
     const forced = await post({ ...overlap, allowClash: true });
     assert.strictEqual(forced.status, 201);
     assert.deepStrictEqual((await forced.json()).emailed, []);
     assert.strictEqual(sent.length, 1);
-    const blocked = await post({ propertyId: beach.id, staffIds: [sarah.id], date: '2026-11-18', startTime: '11:30', durationMinutes: 60, recurrence: 'once' });
+    const blocked = await post({ propertyId: beach.id, staffIds: [petra.id], date: '2026-11-18', startTime: '13:30', durationMinutes: 60, recurrence: 'once' });
     assert.strictEqual(blocked.status, 409);
 
     const booked = await getWeek();
-    const cleanJob = booked.jobs.find((job) => !job.personal);
+    const cleanJob = booked.jobs.find((job) => !job.personal && job.staffIds.includes(sarah.id));
+    const petraJob = booked.jobs.find((job) => !job.personal && job.staffIds.includes(petra.id));
     const dentist = booked.jobs.find((job) => job.description === 'Dentist');
     const school = booked.jobs.find((job) => job.description === 'School run');
     const dayOff = booked.jobs.find((job) => job.description === 'Day off');
     assert.strictEqual(dentist.personal, true);
     assert.strictEqual(dentist.propertyName, 'Personal');
     assert.strictEqual(dentist.durationMinutes, 90);
-    assert.deepStrictEqual(dentist.staffIds, []);
+    assert.deepStrictEqual(dentist.staffIds, [petra.id]);
+    assert.deepStrictEqual(dayOff.staffIds, [petra.id]);
     assert.strictEqual(dayOff.durationMinutes, 720);
-    assert.deepStrictEqual(school.staffIds, [sarah.id]);
+    assert.deepStrictEqual(school.staffIds, [petra.id]);
     assert.strictEqual(cleanJob.personal, undefined);
     assert.strictEqual(booked.staff.find((person) => person.id === sarah.id).outstanding, 1);
+    assert.strictEqual(booked.staff.find((person) => person.id === petra.id).outstanding, 1);
 
-    const cleaner = { 'Content-Type': 'application/json', 'x-elite-tasks-token': sarah.token };
+    const cleaner = { 'Content-Type': 'application/json', 'x-elite-tasks-token': petra.token };
     const mine = await (await fetch(`${base}/api/elite-tasks/me?${range}`, { headers: cleaner })).json();
-    assert.deepStrictEqual(mine.jobs.map((job) => job.id), [cleanJob.id]);
+    assert.deepStrictEqual(mine.jobs.map((job) => job.id), [petraJob.id]);
     assert.strictEqual((await fetch(`${base}/api/elite-tasks/me/jobs/${school.id}/ack`, { method: 'POST', headers: cleaner, body: '{}' })).status, 404);
     assert.strictEqual((await fetch(`${base}/api/elite-tasks/jobs/${school.id}`, { headers: cleaner })).status, 404);
     assert.strictEqual((await fetch(`${base}/api/elite-tasks/jobs/${school.id}`, { headers })).status, 200);
     assert.strictEqual((await fetch(`${base}/api/elite-tasks/jobs/${dentist.id}/payment`, { method: 'POST', headers, body: JSON.stringify({ payment: 'invoiced' }) })).status, 400);
     assert.strictEqual((await fetch(`${base}/api/elite-tasks/jobs/${dentist.id}`, { method: 'PATCH', headers, body: JSON.stringify({ status: 'completed' }) })).status, 400);
     assert.strictEqual((await fetch(`${base}/api/elite-tasks/jobs/${cleanJob.id}`, { method: 'PATCH', headers, body: JSON.stringify({ propertyId: personal[0].id }) })).status, 400);
-    assert.strictEqual((await fetch(`${base}/api/elite-tasks/me/jobs/${cleanJob.id}/complete`, { method: 'POST', headers: cleaner, body: '{}' })).status, 200);
+    const sarahToken = { 'Content-Type': 'application/json', 'x-elite-tasks-token': sarah.token };
+    assert.strictEqual((await fetch(`${base}/api/elite-tasks/me/jobs/${cleanJob.id}/complete`, { method: 'POST', headers: sarahToken, body: '{}' })).status, 200);
 
     const edited = await fetch(`${base}/api/elite-tasks/jobs/${school.id}`, {
       method: 'PATCH',
@@ -953,14 +960,14 @@ async function testPersonalTime() {
     assert.strictEqual(after.startTime, '09:00');
     assert.strictEqual(after.durationMinutes, 120);
     assert.strictEqual(after.description, 'School play');
-    assert.deepStrictEqual(after.staffIds, []);
+    assert.deepStrictEqual(after.staffIds, [petra.id]);
     assert.strictEqual(after.status, 'scheduled');
     assert.strictEqual(sent.length, 1);
 
     const report = await (await fetch(`${base}/api/elite-tasks/report?today=2026-11-23`, { headers })).json();
-    assert.strictEqual(report.totalCleans, 1);
-    assert.deepStrictEqual(report.months, [{ month: '2026-11', total: 1, completed: 1 }]);
-    assert.strictEqual(report.weeks.find((row) => row.start === '2026-11-15').total, 1);
+    assert.strictEqual(report.totalCleans, 2);
+    assert.deepStrictEqual(report.months, [{ month: '2026-11', total: 2, completed: 1 }]);
+    assert.strictEqual(report.weeks.find((row) => row.start === '2026-11-15').total, 2);
     assert.ok(!report.properties.some((row) => row.name === 'Personal'));
     const invoicePeriod = report.invoices.find((period) => period.monday === '2026-11-23');
     assert.deepStrictEqual(invoicePeriod.customers.map((customer) => customer.propertyName), ['Beach road']);
@@ -989,6 +996,31 @@ async function testPersonalTime() {
     if (previousDir == null) delete process.env.ELITE_TASKS_DATA_DIR;
     else process.env.ELITE_TASKS_DATA_DIR = previousDir;
   }
+}
+
+async function testLegacyPersonal() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elite-tasks-legacy-personal-'));
+  fs.writeFileSync(path.join(dir, 'tasks.json'), JSON.stringify({
+    version: 1,
+    staff: [
+      { id: 'petra', name: 'Petra', token: 'aaaaaaaa', active: true },
+      { id: 'sarah', name: 'Sarah', token: 'bbbbbbbb', active: true }
+    ],
+    customers: [{ id: 'beach', name: 'Beach road', propertyName: 'Beach road', address: '10 Gulf Dr' }],
+    jobs: [{ id: 'j_old', personal: true, propertyId: 'personal', date: '2026-11-18', startTime: '13:00', durationMinutes: 90, staffIds: ['sarah'], description: 'Old entry' }],
+    blocks: []
+  }));
+  const store = createStore(dir);
+  const found = await store.getJob('j_old', '');
+  assert.strictEqual(found.job.personal, true);
+  assert.strictEqual(found.job.description, 'Old entry');
+  assert.ok((await store.listCustomers()).some((item) => item.personal));
+  await store.updateJob('j_old', { description: 'Old entry edited', endTime: '15:00', applyTo: 'one' }, null);
+  const snap = await store.snapshot({ from: '2026-11-18', to: '2026-11-18', today: '2026-11-18' });
+  assert.strictEqual(snap.jobs[0].description, 'Old entry edited');
+  assert.strictEqual(snap.jobs[0].durationMinutes, 120);
+  assert.deepStrictEqual(snap.jobs[0].staffIds, ['petra']);
+  fs.rmSync(dir, { recursive: true, force: true });
 }
 
 function testInvoiceQueue() {
@@ -1211,6 +1243,7 @@ async function main() {
   await testHttp();
   await testAssignmentEmail();
   await testPersonalTime();
+  await testLegacyPersonal();
   console.log('elite tasks tests passed');
 }
 
