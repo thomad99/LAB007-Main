@@ -446,8 +446,10 @@
     document.body.classList.toggle('week-screen', state.screen === 'week');
     const who = document.getElementById('who');
     if (MODE === 'cleaner') {
-      const name = state.data && state.data.staff ? state.data.staff.name : 'Cleaner';
-      who.textContent = `${name} · your cleans`;
+      const me = state.data && state.data.staff;
+      const name = me ? me.name : 'Cleaner';
+      who.innerHTML = `${me ? avatarMarkup(me, 28, 'who-avatar') : ''}<span>${esc(name)} · your cleans</span>`;
+      hydrateStaffPhotos(who);
       who.hidden = false;
     } else {
       who.textContent = '';
@@ -854,33 +856,178 @@
     </div>`);
   }
 
+  const FACE_EYES = '<circle cx="25" cy="32" r="3.2" fill="#1c1917"/><circle cx="39" cy="32" r="3.2" fill="#1c1917"/><circle cx="26" cy="31" r="1" fill="#fff"/><circle cx="40" cy="31" r="1" fill="#fff"/>';
+  const FACE_SMILE = '<path d="M26 40 Q32 46 38 40" fill="none" stroke="#1c1917" stroke-width="2.4" stroke-linecap="round"/>';
+  const FACE_CHEEKS = '<circle cx="19" cy="39" r="3" fill="#fb7185" opacity=".45"/><circle cx="45" cy="39" r="3" fill="#fb7185" opacity=".45"/>';
+  const FACE = FACE_EYES + FACE_SMILE + FACE_CHEEKS;
+  const SUN_RAYS = Array.from({ length: 8 }, (_, i) => {
+    const a = (Math.PI / 4) * i;
+    const x1 = (32 + Math.cos(a) * 20).toFixed(1);
+    const y1 = (35 + Math.sin(a) * 20).toFixed(1);
+    const x2 = (32 + Math.cos(a) * 27).toFixed(1);
+    const y2 = (35 + Math.sin(a) * 27).toFixed(1);
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/>`;
+  }).join('');
+  const AVATARS = {
+    bubbles: { label: 'Bubbles', bg: '#e0f2fe', art: `<circle cx="32" cy="35" r="20" fill="#7dd3fc" stroke="#0ea5e9" stroke-width="2"/><ellipse cx="24" cy="25" rx="5" ry="3" fill="#fff" opacity=".8" transform="rotate(-30 24 25)"/><circle cx="50" cy="15" r="5" fill="#bae6fd" stroke="#38bdf8" stroke-width="1.5"/><circle cx="56" cy="26" r="3" fill="#bae6fd" stroke="#38bdf8" stroke-width="1.2"/>${FACE}` },
+    cat: { label: 'Cat', bg: '#ffedd5', art: `<polygon points="14,28 17,8 31,19" fill="#fb923c"/><polygon points="50,28 47,8 33,19" fill="#fb923c"/><polygon points="18,24 19,13 26,19" fill="#fda4af"/><polygon points="46,24 45,13 38,19" fill="#fda4af"/><circle cx="32" cy="36" r="19" fill="#fb923c"/>${FACE_EYES}<polygon points="30,37 34,37 32,39.5" fill="#be185d"/><path d="M28 42 Q32 45 36 42" fill="none" stroke="#1c1917" stroke-width="2" stroke-linecap="round"/><path d="M12 36 L22 38 M12 42 L22 41 M52 36 L42 38 M52 42 L42 41" stroke="#7c2d12" stroke-width="1.4" stroke-linecap="round"/>` },
+    fox: { label: 'Fox', bg: '#fef3c7', art: `<polygon points="12,30 15,7 30,20" fill="#ea580c"/><polygon points="52,30 49,7 34,20" fill="#ea580c"/><polygon points="17,25 18,13 25,20" fill="#fff7ed"/><polygon points="47,25 46,13 39,20" fill="#fff7ed"/><path d="M12 30 Q32 12 52 30 Q50 50 32 54 Q14 50 12 30 Z" fill="#ea580c"/><path d="M20 40 Q32 34 44 40 Q40 53 32 54 Q24 53 20 40 Z" fill="#fff7ed"/>${FACE_EYES}<circle cx="32" cy="42" r="2.6" fill="#1c1917"/><path d="M28 47 Q32 50 36 47" fill="none" stroke="#1c1917" stroke-width="2" stroke-linecap="round"/>` },
+    bear: { label: 'Bear', bg: '#fef9c3', art: `<circle cx="15" cy="19" r="8" fill="#a16207"/><circle cx="49" cy="19" r="8" fill="#a16207"/><circle cx="15" cy="19" r="4" fill="#fcd34d"/><circle cx="49" cy="19" r="4" fill="#fcd34d"/><circle cx="32" cy="36" r="20" fill="#a16207"/><ellipse cx="32" cy="43" rx="10" ry="8" fill="#fde68a"/>${FACE_EYES}<ellipse cx="32" cy="40" rx="3.4" ry="2.4" fill="#1c1917"/><path d="M28 45 Q32 48 36 45" fill="none" stroke="#1c1917" stroke-width="2" stroke-linecap="round"/>` },
+    panda: { label: 'Panda', bg: '#dcfce7', art: `<circle cx="15" cy="18" r="8" fill="#1c1917"/><circle cx="49" cy="18" r="8" fill="#1c1917"/><circle cx="32" cy="36" r="20" fill="#fff" stroke="#d6d3d1" stroke-width="1.5"/><ellipse cx="24" cy="33" rx="5.5" ry="7" fill="#1c1917" transform="rotate(25 24 33)"/><ellipse cx="40" cy="33" rx="5.5" ry="7" fill="#1c1917" transform="rotate(-25 40 33)"/><circle cx="25" cy="32" r="2" fill="#fff"/><circle cx="39" cy="32" r="2" fill="#fff"/><ellipse cx="32" cy="41" rx="3" ry="2" fill="#1c1917"/>${FACE_SMILE.replace('M26 40 Q32 46 38 40', 'M28 45 Q32 48 36 45')}${FACE_CHEEKS}` },
+    frog: { label: 'Frog', bg: '#ecfccb', art: `<circle cx="21" cy="24" r="9" fill="#4ade80"/><circle cx="43" cy="24" r="9" fill="#4ade80"/><ellipse cx="32" cy="40" rx="23" ry="16" fill="#4ade80"/><circle cx="21" cy="23" r="5.5" fill="#fff"/><circle cx="43" cy="23" r="5.5" fill="#fff"/><circle cx="22" cy="24" r="3" fill="#1c1917"/><circle cx="44" cy="24" r="3" fill="#1c1917"/><path d="M18 40 Q32 52 46 40" fill="none" stroke="#14532d" stroke-width="2.6" stroke-linecap="round"/>${FACE_CHEEKS}` },
+    owl: { label: 'Owl', bg: '#ede9fe', art: `<polygon points="13,20 18,8 25,18" fill="#7c3aed"/><polygon points="51,20 46,8 39,18" fill="#7c3aed"/><ellipse cx="32" cy="36" rx="21" ry="20" fill="#a78bfa"/><ellipse cx="32" cy="45" rx="12" ry="9" fill="#ddd6fe"/><circle cx="23" cy="31" r="8" fill="#fff"/><circle cx="41" cy="31" r="8" fill="#fff"/><circle cx="23" cy="31" r="4" fill="#1c1917"/><circle cx="41" cy="31" r="4" fill="#1c1917"/><circle cx="24.4" cy="29.6" r="1.3" fill="#fff"/><circle cx="42.4" cy="29.6" r="1.3" fill="#fff"/><polygon points="29,38 35,38 32,43" fill="#f59e0b"/>` },
+    bunny: { label: 'Bunny', bg: '#fce7f3', art: `<ellipse cx="23" cy="14" rx="5.5" ry="13" fill="#fff" stroke="#e7e5e4" stroke-width="1.5"/><ellipse cx="41" cy="14" rx="5.5" ry="13" fill="#fff" stroke="#e7e5e4" stroke-width="1.5"/><ellipse cx="23" cy="15" rx="2.6" ry="9" fill="#f9a8d4"/><ellipse cx="41" cy="15" rx="2.6" ry="9" fill="#f9a8d4"/><circle cx="32" cy="38" r="18" fill="#fff" stroke="#e7e5e4" stroke-width="1.5"/>${FACE_EYES.replace(/cy="32"/g, 'cy="35"').replace(/cy="31"/g, 'cy="34"')}<ellipse cx="32" cy="41" rx="2.6" ry="1.8" fill="#ec4899"/><path d="M28 45 Q32 48 36 45" fill="none" stroke="#1c1917" stroke-width="2" stroke-linecap="round"/>${FACE_CHEEKS.replace(/cy="39"/g, 'cy="42"')}` },
+    robot: { label: 'Robot', bg: '#e5e7eb', art: `<line x1="32" y1="10" x2="32" y2="20" stroke="#475569" stroke-width="3"/><circle cx="32" cy="9" r="4" fill="#ef4444"/><rect x="13" y="20" width="38" height="32" rx="9" fill="#94a3b8"/><rect x="8" y="30" width="5" height="12" rx="2" fill="#64748b"/><rect x="51" y="30" width="5" height="12" rx="2" fill="#64748b"/><rect x="20" y="27" width="9" height="9" rx="2" fill="#67e8f9"/><rect x="35" y="27" width="9" height="9" rx="2" fill="#67e8f9"/><rect x="22" y="29" width="3" height="3" fill="#0e7490"/><rect x="37" y="29" width="3" height="3" fill="#0e7490"/><rect x="22" y="41" width="20" height="6" rx="3" fill="#f8fafc"/><path d="M27 41 V47 M32 41 V47 M37 41 V47" stroke="#94a3b8" stroke-width="1.5"/>` },
+    sunny: { label: 'Sunny', bg: '#fef9c3', art: `${SUN_RAYS}<circle cx="32" cy="35" r="17" fill="#facc15"/>${FACE_EYES.replace(/cy="32"/g, 'cy="33"').replace(/cy="31"/g, 'cy="32"')}${FACE_SMILE}${FACE_CHEEKS}` },
+    star: { label: 'Star', bg: '#fae8ff', art: `<polygon points="32.0,10.0 38.6,26.3 55.0,27.5 42.5,38.4 46.3,55.0 32.0,46.0 17.7,55.0 21.5,38.4 9.0,27.5 25.4,26.3" fill="#fbbf24" stroke="#f59e0b" stroke-width="2" stroke-linejoin="round"/><circle cx="27" cy="34" r="2.6" fill="#1c1917"/><circle cx="37" cy="34" r="2.6" fill="#1c1917"/><path d="M28 40 Q32 44 36 40" fill="none" stroke="#1c1917" stroke-width="2.2" stroke-linecap="round"/><circle cx="23" cy="39" r="2.4" fill="#fb7185" opacity=".5"/><circle cx="41" cy="39" r="2.4" fill="#fb7185" opacity=".5"/>` },
+    alien: { label: 'Alien', bg: '#ccfbf1', art: `<line x1="24" y1="18" x2="19" y2="8" stroke="#059669" stroke-width="2.5"/><line x1="40" y1="18" x2="45" y2="8" stroke="#059669" stroke-width="2.5"/><circle cx="19" cy="7" r="3.5" fill="#f472b6"/><circle cx="45" cy="7" r="3.5" fill="#f472b6"/><ellipse cx="32" cy="36" rx="20" ry="19" fill="#34d399"/><ellipse cx="24" cy="33" rx="5.5" ry="7.5" fill="#1c1917" transform="rotate(-15 24 33)"/><ellipse cx="40" cy="33" rx="5.5" ry="7.5" fill="#1c1917" transform="rotate(15 40 33)"/><circle cx="25.5" cy="30" r="1.6" fill="#fff"/><circle cx="41.5" cy="30" r="1.6" fill="#fff"/><path d="M27 45 Q32 49 37 45" fill="none" stroke="#065f46" stroke-width="2.2" stroke-linecap="round"/>` }
+  };
+  const AVATAR_KEYS = Object.keys(AVATARS);
+
+  function avatarSvg(key) {
+    const avatar = AVATARS[key] || AVATARS[AVATAR_KEYS[0]];
+    return `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle cx="32" cy="32" r="32" fill="${avatar.bg}"/>${avatar.art}</svg>`;
+  }
+
+  function avatarMarkup(person, size, extra) {
+    const photo = person && person.photoId
+      ? ` data-photo-staff="${esc(person.id)}" data-photo-id="${esc(person.photoId)}"`
+      : '';
+    return `<span class="avatar ${extra || ''}" style="--avatar-size:${size}px"${photo}>${avatarSvg(person && person.avatar)}</span>`;
+  }
+
+  const staffPhotoCache = new Map();
+
+  function hydrateStaffPhotos(root) {
+    (root || document).querySelectorAll('[data-photo-staff]').forEach((el) => {
+      const key = `${el.dataset.photoStaff}:${el.dataset.photoId}`;
+      const show = (url) => {
+        if (!el.isConnected) return;
+        el.innerHTML = `<img src="${url}" alt="">`;
+        el.classList.add('has-photo');
+      };
+      const cached = staffPhotoCache.get(key);
+      if (cached) {
+        if (typeof cached === 'string') show(cached);
+        else cached.then((url) => url && show(url));
+        return;
+      }
+      const headers = {};
+      if (MODE === 'manager' && state.password) headers['x-elite-tasks-password'] = state.password;
+      if (MODE === 'cleaner') headers['x-elite-tasks-token'] = TOKEN;
+      const pending = fetch(`/api/elite-tasks/staff/${encodeURIComponent(el.dataset.photoStaff)}/photo`, { headers, cache: 'no-store' })
+        .then((response) => (response.ok ? response.blob() : null))
+        .then((blob) => {
+          const url = blob ? URL.createObjectURL(blob) : '';
+          staffPhotoCache.set(key, url);
+          return url;
+        })
+        .catch(() => '');
+      staffPhotoCache.set(key, pending);
+      pending.then((url) => url && show(url));
+    });
+  }
+
+  async function shrinkPhoto(file, max) {
+    try {
+      const url = URL.createObjectURL(file);
+      const img = await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = reject;
+        el.src = url;
+      });
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+      return blob || file;
+    } catch {
+      return file;
+    }
+  }
+
+  function passportDate(iso) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ''))) return '—';
+    return dateParts(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  function passportCode(person) {
+    const name = String(person.name || '').toUpperCase().replace(/[^A-Z]+/g, '<');
+    return `P<ELITE<<${name}`.padEnd(44, '<').slice(0, 44);
+  }
+
+  function renderStaffDashboard(list) {
+    const today = todayISO();
+    const weekStart = sundayOf(today);
+    const monthName = dateParts(today).toLocaleDateString(undefined, { month: 'short' });
+    const sum = (field) => list.reduce((total, person) => total + (person[field] || 0), 0);
+    const tile = (label, person, week, month, all) => `<div class="dash-tile"${person ? ` style="--accent:${safeColor(person.color)}"` : ''}>
+        <div class="dash-who">${person ? avatarMarkup(person, 36) : '<span class="avatar team" style="--avatar-size:36px">★</span>'}<strong>${esc(label)}</strong></div>
+        <div class="dash-nums">
+          <span><strong>${week}</strong>Week</span>
+          <span><strong>${month}</strong>${esc(monthName)}</span>
+          <span><strong>${all}</strong>All</span>
+        </div>
+      </div>`;
+    return `<section class="staff-dash" aria-label="Cleans per staff member">
+      <div class="dash-head"><h2>Cleans by staff</h2><span class="hint">Week from ${esc(prettyDate(weekStart))} · personal time not counted</span></div>
+      <div class="dash-grid">
+        ${tile('Team', null, sum('week'), sum('month'), sum('all'))}
+        ${list.map((person) => tile(person.name, person, person.week || 0, person.month || 0, person.all || 0)).join('')}
+      </div>
+    </section>`;
+  }
+
+  function renderPassport(person) {
+    const url = staffUrl(person);
+    const field = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
+    return `<article class="passport" style="--accent:${safeColor(person.color)}">
+      <div class="pp-band"><span>Elite Cleaning Services</span><span>Staff passport</span></div>
+      <div class="pp-body">
+        <div class="pp-photo">
+          ${avatarMarkup(person, 104, 'pp-avatar')}
+          <button type="button" class="pp-change" data-action="edit-staff" data-id="${esc(person.id)}">Change</button>
+        </div>
+        <dl class="pp-fields">
+          ${field('Name', `<strong>${esc(person.name)}</strong>`)}
+          ${field('Role', esc(person.role || 'Cleaner'))}
+          ${field('Since', esc(passportDate(person.startDate)))}
+          ${field('Status', person.active ? '<span class="pp-ok">Active</span>' : '<span class="pp-off">Inactive</span>')}
+          ${field('Phone', person.phone ? `<a href="tel:${esc(person.phone.replace(/[^0-9+]/g, ''))}">${esc(person.phone)}</a>` : '—')}
+          ${field('Email', person.email ? esc(person.email) : '—')}
+        </dl>
+      </div>
+      <div class="totals">
+        <span class="completed">Completed<strong>${person.completed || 0}</strong></span>
+        <span class="acknowledged">Acknowledged<strong>${person.acknowledged || 0}</strong></span>
+        <span class="outstanding">Outstanding<strong>${person.outstanding || 0}</strong></span>
+      </div>
+      <p class="hint pp-alerts">Email alerts ${person.emailAlerts ? 'on' : 'off'}</p>
+      <div class="pp-mrz" aria-hidden="true">${esc(passportCode(person))}</div>
+      <div class="row-actions">
+        <button type="button" class="btn primary" data-action="edit-staff" data-id="${esc(person.id)}">Edit</button>
+        <button type="button" class="btn ghost" data-action="copy-link" data-id="${esc(person.id)}" data-url="${esc(url)}">Copy link</button>
+        <button type="button" class="btn ghost" data-action="toggle-staff" data-id="${esc(person.id)}" data-name="${esc(person.name)}" data-next="${person.active ? 'false' : 'true'}">${person.active ? 'Deactivate' : 'Activate'}</button>
+        ${person.name === 'Petra' ? '' : `<button type="button" class="btn danger" data-action="delete-staff" data-id="${esc(person.id)}" data-name="${esc(person.name)}">Delete</button>`}
+      </div>
+    </article>`;
+  }
+
   function renderStaff() {
     const list = people();
-    view.innerHTML = `<p class="hint">Copy a private link and text it to that cleaner. The link is their sign-in. These pages are hidden from Google.</p>
-      <div class="staff-grid">${list.map((person) => {
-        const url = staffUrl(person);
-        return `<article class="staff-card" style="border-top:4px solid ${safeColor(person.color)}">
-          <h3 class="person"><span class="dot" style="background:${safeColor(person.color)}"></span>${esc(person.name)}${person.active ? '' : ' · inactive'}</h3>
-          <div class="totals">
-            <span class="completed">Completed<strong>${person.completed || 0}</strong></span>
-            <span class="acknowledged">Acknowledged<strong>${person.acknowledged || 0}</strong></span>
-            <span class="outstanding">Outstanding<strong>${person.outstanding || 0}</strong></span>
-          </div>
-          <p class="hint">${person.email ? esc(person.email) : 'No email saved'} · Email alerts ${person.emailAlerts ? 'on' : 'off'}</p>
-          ${person.name === 'Petra' ? '<p class="hint">Admin, can be assigned cleans</p>' : ''}
-          <div class="row-actions">
-            <button type="button" class="btn primary" data-action="edit-staff" data-id="${esc(person.id)}">Edit</button>
-            <button type="button" class="btn ghost" data-action="copy-link" data-id="${esc(person.id)}" data-url="${esc(url)}">Copy link</button>
-            <button type="button" class="btn ghost" data-action="toggle-staff" data-id="${esc(person.id)}" data-name="${esc(person.name)}" data-next="${person.active ? 'false' : 'true'}">${person.active ? 'Deactivate' : 'Activate'}</button>
-            ${person.name === 'Petra' ? '' : `<button type="button" class="btn danger" data-action="delete-staff" data-id="${esc(person.id)}" data-name="${esc(person.name)}">Delete</button>`}
-          </div>
-        </article>`;
-      }).join('')}</div>
+    view.innerHTML = `${renderStaffDashboard(list)}
+      <p class="hint">Copy a private link and text it to that cleaner. The link is their sign-in. These pages are hidden from Google.</p>
+      <div class="staff-grid">${list.map(renderPassport).join('')}</div>
       <form id="addStaffForm" class="panel" style="margin-top:12px">
         <h2>Add a cleaner</h2>
         <label>Name<input name="name" type="text" maxlength="40" required placeholder="Name"></label>
         <button class="btn primary block" type="submit">Add cleaner</button>
       </form>`;
+    hydrateStaffPhotos(view);
   }
 
   function mailNote(result) {
@@ -892,16 +1039,30 @@
   function openStaffEditor(id) {
     const person = people().find((item) => item.id === id);
     if (!person) return;
-    openSheet(`<form id="staffForm" data-id="${esc(person.id)}">
+    openSheet(`<form id="staffForm" data-id="${esc(person.id)}" data-avatar="${esc(person.avatar || '')}">
       ${sheetHead('Edit cleaner')}
+      <div class="avatar-editor">
+        <div class="avatar-current">${avatarMarkup(person, 88)}</div>
+        <div class="avatar-photo-actions">
+          <label class="btn ghost small photo-pick">${person.photoId ? 'Replace photo' : 'Upload photo'}<input type="file" accept="image/*" data-staff-photo="${esc(person.id)}" hidden></label>
+          ${person.photoId ? `<button type="button" class="btn ghost small" data-action="remove-staff-photo" data-id="${esc(person.id)}">Remove photo</button>` : ''}
+        </div>
+      </div>
+      <input type="hidden" name="avatar" value="${esc(person.avatar || '')}">
+      <label>Character${person.photoId ? ' <span class="hint">(picking one replaces the photo)</span>' : ''}</label>
+      <div class="avatar-picker">${AVATAR_KEYS.map((key) => `<button type="button" class="avatar-choice" data-action="pick-avatar" data-value="${key}" aria-label="${esc(AVATARS[key].label)}" aria-pressed="${!person.photoId && key === person.avatar ? 'true' : 'false'}">${avatarSvg(key)}</button>`).join('')}</div>
       <label>Name<input name="name" type="text" maxlength="40" required value="${esc(person.name || '')}"></label>
+      <label>Phone<input name="phone" type="tel" maxlength="30" value="${esc(person.phone || '')}" placeholder="941 555 0100"></label>
+      <label>Start date<input name="startDate" type="date" value="${esc(person.startDate || '')}"></label>
       <label>Email<input name="email" type="email" maxlength="120" value="${esc(person.email || '')}" placeholder="name@email.com"></label>
       <label>Email alerts</label>
       <input type="hidden" name="emailAlerts" value="${person.emailAlerts ? '1' : '0'}">
       ${choiceButtons('emailAlerts', [['1', 'On'], ['0', 'Off']], person.emailAlerts ? '1' : '0')}
       <p class="hint">When alerts are on, assigning a clean emails the property, address, time, and door code.</p>
+      <p class="hint">Phone, email and start date are only shown to managers.</p>
       <button class="btn primary block" type="submit" style="margin-top:14px">Save</button>
     </form>`);
+    hydrateStaffPhotos(document.getElementById('sheetBody'));
   }
 
   function openSheet(html, kind) {
@@ -2728,6 +2889,26 @@
       });
       return;
     }
+    if (action === 'pick-avatar') {
+      const form = target.closest('#staffForm');
+      if (!form) return;
+      form.elements.namedItem('avatar').value = target.dataset.value;
+      form.dataset.avatarPicked = '1';
+      form.querySelectorAll('.avatar-choice').forEach((btn) => btn.setAttribute('aria-pressed', btn === target ? 'true' : 'false'));
+      const current = form.querySelector('.avatar-current');
+      if (current) current.innerHTML = `<span class="avatar" style="--avatar-size:88px">${avatarSvg(target.dataset.value)}</span>`;
+      return;
+    }
+    if (action === 'remove-staff-photo') {
+      if (!window.confirm('Remove this photo and use a character instead?')) return;
+      guard(async () => {
+        await api(`/api/elite-tasks/staff/${encodeURIComponent(target.dataset.id)}/photo`, { method: 'DELETE' });
+        toast('Photo removed');
+        await loadWeek({ keepScroll: true });
+        openStaffEditor(target.dataset.id);
+      });
+      return;
+    }
     if (action === 'delete-staff') {
       const name = target.dataset.name;
       if (!window.confirm(`Delete ${name} from the team?\n\nTheir private link stops working. Past cleans keep their name. Upcoming cleans assigned to ${name} become unassigned and stay on the calendar.`)) return;
@@ -2777,6 +2958,27 @@
   });
 
   document.addEventListener('change', (event) => {
+    const photoInput = event.target.dataset && event.target.dataset.staffPhoto ? event.target : null;
+    if (photoInput && photoInput.files && photoInput.files[0]) {
+      const staffId = photoInput.dataset.staffPhoto;
+      const file = photoInput.files[0];
+      guard(async () => {
+        if (!/^image\//.test(file.type || '')) throw new Error('Choose a photo.');
+        toast('Uploading photo…');
+        const shrunk = await shrinkPhoto(file, 640);
+        const body = new FormData();
+        body.append('photo', shrunk, 'photo.jpg');
+        const headers = {};
+        if (state.password) headers['x-elite-tasks-password'] = state.password;
+        const response = await fetch(`/api/elite-tasks/staff/${encodeURIComponent(staffId)}/photo`, { method: 'POST', headers, body });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Could not upload that photo.');
+        toast('Photo saved');
+        await loadWeek({ keepScroll: true });
+        openStaffEditor(staffId);
+      });
+      return;
+    }
     const form = event.target.closest && event.target.closest('#jobForm');
     if (form && form.dataset.personal === '1' && event.target.name === 'startTime') keepEndAfterStart(form);
   });
@@ -2873,8 +3075,11 @@
           method: 'PATCH',
           body: JSON.stringify({
             name: form.elements.namedItem('name').value,
+            phone: form.elements.namedItem('phone').value,
+            startDate: form.elements.namedItem('startDate').value,
             email: form.elements.namedItem('email').value,
-            emailAlerts: form.elements.namedItem('emailAlerts').value === '1'
+            emailAlerts: form.elements.namedItem('emailAlerts').value === '1',
+            ...(form.dataset.avatarPicked === '1' ? { avatar: form.elements.namedItem('avatar').value } : {})
           })
         });
         toast('Cleaner saved');

@@ -17,6 +17,7 @@ const {
   patchClientProperty,
   expectedPassword,
   createStore,
+  AVATARS,
   buildCalendar
 } = require('../lib/eliteTasks');
 const { registerEliteTasksRoutes } = require('../lib/eliteTasksRoutes');
@@ -289,6 +290,129 @@ async function testCustomers() {
   const again = await store.backfillPropertyNames([{ id: '85', clientId: '#85', name: 'Tracy' }]);
   assert.strictEqual(again.updated, 0);
   fs.rmSync(dir, { recursive: true, force: true });
+}
+
+async function testStaffProfile() {
+  const previousPass = process.env.ELITE_TASKS_PASSWORD;
+  const previousDir = process.env.ELITE_TASKS_DATA_DIR;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elite-tasks-profile-'));
+  process.env.ELITE_TASKS_PASSWORD = 'test-pass';
+  process.env.ELITE_TASKS_DATA_DIR = dir;
+  const app = express();
+  app.use(express.json());
+  registerEliteTasksRoutes(app, {
+    readClientFull: () => ({ columns: ['Client ID', 'Name', 'Address'], rows: [{ 'Client ID': '#85', Name: 'Tracy', Address: 'Siesta' }] }),
+    writeClientFull: (data) => data
+  });
+  const server = await new Promise((resolve) => {
+    const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
+  });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const headers = { 'Content-Type': 'application/json', 'x-elite-tasks-password': 'test-pass' };
+    const auth = { 'x-elite-tasks-password': 'test-pass' };
+    const range = 'from=2026-11-01&to=2026-12-31&today=2026-11-18';
+    const load = async () => (await fetch(`${base}/api/elite-tasks/week?${range}`, { headers })).json();
+    const week = await load();
+    const sarah = week.staff.find((person) => person.name === 'Sarah');
+    const jill = week.staff.find((person) => person.name === 'Jill');
+    const petra = week.staff.find((person) => person.name === 'Petra');
+    assert.ok(AVATARS.includes(sarah.avatar));
+    assert.strictEqual(new Set(week.staff.map((person) => person.avatar)).size, week.staff.length);
+    assert.strictEqual(sarah.photoId, '');
+    assert.strictEqual(petra.role, 'Admin & cleaner');
+    assert.strictEqual(sarah.role, 'Cleaner');
+    assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(sarah.startDate));
+
+    const property = week.properties.find((item) => !item.personal);
+    const personal = week.properties.find((item) => item.personal);
+    const book = (body) => fetch(`${base}/api/elite-tasks/jobs`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ propertyId: property.id, startTime: '10:00', durationMinutes: 60, recurrence: 'once', weeksAhead: 1, ...body })
+    });
+    assert.strictEqual((await book({ staffIds: [sarah.id], date: '2026-11-17' })).status, 201);
+    assert.strictEqual((await book({ staffIds: [sarah.id], date: '2026-11-03' })).status, 201);
+    assert.strictEqual((await book({ staffIds: [sarah.id], date: '2026-10-20' })).status, 201);
+    assert.strictEqual((await book({ staffIds: [petra.id], date: '2026-11-19' })).status, 201);
+    assert.strictEqual((await book({ propertyId: personal.id, date: '2026-11-18', startTime: '13:00', endTime: '14:00', description: 'Dentist' })).status, 201);
+    const counted = await load();
+    const s2 = counted.staff.find((person) => person.id === sarah.id);
+    const p2 = counted.staff.find((person) => person.id === petra.id);
+    assert.deepStrictEqual([s2.week, s2.month, s2.all], [1, 2, 3]);
+    assert.deepStrictEqual([p2.week, p2.month, p2.all], [1, 1, 1]);
+
+    const patched = await fetch(`${base}/api/elite-tasks/staff/${sarah.id}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ phone: '(941) 555-0199', startDate: '2025-03-01', avatar: 'robot' })
+    });
+    assert.strictEqual(patched.status, 200);
+    assert.strictEqual((await fetch(`${base}/api/elite-tasks/staff/${sarah.id}`, { method: 'PATCH', headers, body: JSON.stringify({ avatar: 'dragon' }) })).status, 400);
+    assert.strictEqual((await fetch(`${base}/api/elite-tasks/staff/${sarah.id}`, { method: 'PATCH', headers, body: JSON.stringify({ startDate: 'soon' }) })).status, 400);
+
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    const form = () => {
+      const body = new FormData();
+      body.append('photo', new Blob([png], { type: 'image/png' }), 'me.png');
+      return body;
+    };
+    assert.strictEqual((await fetch(`${base}/api/elite-tasks/staff/${sarah.id}/photo`, { method: 'POST', body: form() })).status, 401);
+    assert.strictEqual((await fetch(`${base}/api/elite-tasks/staff/${sarah.id}/photo`, { method: 'POST', headers: { 'x-elite-tasks-token': sarah.token }, body: form() })).status, 401);
+    const badForm = new FormData();
+    badForm.append('photo', new Blob(['<svg/>'], { type: 'image/svg+xml' }), 'x.svg');
+    assert.strictEqual((await fetch(`${base}/api/elite-tasks/staff/${sarah.id}/photo`, { method: 'POST', headers: auth, body: badForm })).status, 400);
+    const uploaded = await fetch(`${base}/api/elite-tasks/staff/${sarah.id}/photo`, { method: 'POST', headers: auth, body: form() });
+    assert.strictEqual(uploaded.status, 201);
+    const { photoId } = await uploaded.json();
+    assert.ok(/^[a-f0-9]{16}$/.test(photoId));
+    assert.ok(fs.existsSync(path.join(dir, 'photos', 'staff', sarah.id, `${photoId}.png`)));
+
+    const asManager = await fetch(`${base}/api/elite-tasks/staff/${sarah.id}/photo`, { headers: auth });
+    assert.strictEqual(asManager.status, 200);
+    assert.strictEqual(asManager.headers.get('content-type'), 'image/png');
+    assert.strictEqual(asManager.headers.get('x-content-type-options'), 'nosniff');
+    assert.strictEqual((await fetch(`${base}/api/elite-tasks/staff/${sarah.id}/photo`, { headers: { 'x-elite-tasks-token': sarah.token } })).status, 200);
+    assert.strictEqual((await fetch(`${base}/api/elite-tasks/staff/${sarah.id}/photo`, { headers: { 'x-elite-tasks-token': jill.token } })).status, 401);
+    assert.strictEqual((await fetch(`${base}/api/elite-tasks/staff/${sarah.id}/photo`)).status, 401);
+
+    const after = (await load()).staff.find((person) => person.id === sarah.id);
+    assert.strictEqual(after.phone, '(941) 555-0199');
+    assert.strictEqual(after.startDate, '2025-03-01');
+    assert.strictEqual(after.avatar, 'robot');
+    assert.strictEqual(after.photoId, photoId);
+
+    const meRes = await fetch(`${base}/api/elite-tasks/me?${range}`, { headers: { 'x-elite-tasks-token': sarah.token } });
+    const me = await meRes.json();
+    const meText = JSON.stringify(me);
+    assert.strictEqual(me.staff.avatar, 'robot');
+    assert.strictEqual(me.staff.photoId, photoId);
+    assert.strictEqual(me.staff.phone, undefined);
+    assert.strictEqual(me.staff.email, undefined);
+    assert.strictEqual(me.staff.startDate, undefined);
+    assert.ok(!meText.includes('555-0199'));
+    const job = me.jobs[0];
+    const jobText = JSON.stringify(await (await fetch(`${base}/api/elite-tasks/jobs/${job.id}`, { headers: { 'x-elite-tasks-token': sarah.token } })).json());
+    assert.ok(!jobText.includes('555-0199'));
+
+    assert.strictEqual((await fetch(`${base}/api/elite-tasks/staff/${sarah.id}`, { method: 'PATCH', headers, body: JSON.stringify({ avatar: 'owl' }) })).status, 200);
+    assert.strictEqual((await fetch(`${base}/api/elite-tasks/staff/${sarah.id}/photo`, { headers: auth })).status, 404);
+    assert.ok(!fs.existsSync(path.join(dir, 'photos', 'staff', sarah.id, `${photoId}.png`)));
+
+    const again = await fetch(`${base}/api/elite-tasks/staff/${jill.id}/photo`, { method: 'POST', headers: auth, body: form() });
+    assert.strictEqual(again.status, 201);
+    assert.strictEqual((await fetch(`${base}/api/elite-tasks/staff/${jill.id}/photo`, { method: 'DELETE', headers: auth })).status, 200);
+    assert.strictEqual((await fetch(`${base}/api/elite-tasks/staff/${jill.id}/photo`, { headers: auth })).status, 404);
+    await fetch(`${base}/api/elite-tasks/staff/${jill.id}/photo`, { method: 'POST', headers: auth, body: form() });
+    assert.strictEqual((await fetch(`${base}/api/elite-tasks/staff/${jill.id}?today=2026-11-18`, { method: 'DELETE', headers })).status, 200);
+    assert.ok(!fs.existsSync(path.join(dir, 'photos', 'staff', jill.id)));
+  } finally {
+    server.close();
+    if (previousPass == null) delete process.env.ELITE_TASKS_PASSWORD;
+    else process.env.ELITE_TASKS_PASSWORD = previousPass;
+    if (previousDir == null) delete process.env.ELITE_TASKS_DATA_DIR;
+    else process.env.ELITE_TASKS_DATA_DIR = previousDir;
+  }
 }
 
 async function testDeleteStaff() {
@@ -1245,6 +1369,7 @@ async function main() {
   await testPaymentReport();
   testInvoiceQueue();
   await testDeleteStaff();
+  await testStaffProfile();
   await testHttp();
   await testAssignmentEmail();
   await testPersonalTime();

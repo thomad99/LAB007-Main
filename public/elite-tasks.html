@@ -33,7 +33,7 @@
     .login-card { width: min(440px, 100%); padding: 28px 22px; box-shadow: 0 16px 50px rgba(28,25,23,.08); }
     .login-card p { color: var(--muted); }
     label { display: block; font-weight: 750; font-size: 14px; margin: 14px 0 6px; }
-    input[type="text"], input[type="password"], input[type="search"], input[type="date"], input[type="time"], input[type="number"], textarea, select {
+    input[type="text"], input[type="password"], input[type="search"], input[type="email"], input[type="tel"], input[type="date"], input[type="time"], input[type="number"], textarea, select {
       width: 100%; min-height: 48px; border-radius: 12px; border: 1px solid #d6d3d1; padding: 10px 12px; background: #fff; font-size: 16px;
     }
     textarea { min-height: 120px; resize: vertical; }
@@ -117,7 +117,7 @@
     .clash { margin: 14px 0; background: #fff7ed; border: 1px solid #fdba74; border-radius: 14px; padding: 12px; }
     .clash p { margin: 0 0 8px; }
     .stack { display: flex; flex-direction: column; gap: 10px; }
-    .staff-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+    .staff-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 12px; }
     .staff-card { display: flex; flex-direction: column; padding: 16px; box-shadow: 0 8px 24px rgba(28, 25, 23, .06); }
     .staff-card .totals { flex-direction: column; gap: 6px; }
     .staff-card .totals span { display: flex; align-items: center; justify-content: space-between; min-width: 0; font-size: 12px; letter-spacing: .04em; line-height: 1.2; }
@@ -133,6 +133,57 @@
     .row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
     .row-actions .btn { flex: 1 1 140px; }
     .dot { width: 12px; height: 12px; border-radius: 99px; display: inline-block; margin-right: 6px; }
+    .avatar { --avatar-size: 40px; width: var(--avatar-size); height: var(--avatar-size); flex: 0 0 var(--avatar-size); border-radius: 50%; overflow: hidden; display: inline-grid; place-items: center; background: #f5f5f4; }
+    .avatar svg, .avatar img { width: 100%; height: 100%; display: block; object-fit: cover; }
+    .avatar.team { background: var(--green); color: #fff; font-size: 18px; }
+    .who { display: flex; align-items: center; gap: 8px; }
+    .staff-dash { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 14px; margin: 0 0 12px; box-shadow: 0 8px 24px rgba(28, 25, 23, .05); }
+    .dash-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 10px; }
+    .dash-head .hint { margin: 0; font-size: 13px; }
+    .dash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 10px; }
+    .dash-tile { --accent: var(--green); border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: 16px; padding: 10px 12px; background: #fafaf9; min-width: 0; }
+    .dash-who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .dash-who strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dash-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+    .dash-nums span { background: #fff; border-radius: 10px; padding: 6px 4px; text-align: center; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dash-nums strong { display: block; font-size: 1.35rem; letter-spacing: 0; color: var(--ink); }
+    @media (max-width: 560px) {
+      .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .dash-tile { padding: 8px; border-left-width: 4px; }
+      .dash-nums { gap: 4px; }
+      .dash-nums span { padding: 5px 2px; font-size: 9px; }
+      .dash-nums strong { font-size: 1.15rem; }
+    }
+    .passport { --accent: var(--green); position: relative; display: flex; flex-direction: column; border-radius: 20px; overflow: hidden; border: 1px solid #e7dfcc; box-shadow: 0 8px 24px rgba(28, 25, 23, .08);
+      background: radial-gradient(circle at 100% 100%, rgba(15, 110, 86, .05) 0 90px, transparent 91px), repeating-linear-gradient(135deg, rgba(120, 100, 60, .045) 0 2px, transparent 2px 9px), #fbf8f1; }
+    .pp-band { display: flex; justify-content: space-between; gap: 8px; padding: 9px 14px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+    .pp-body { display: grid; grid-template-columns: auto 1fr; gap: 14px; padding: 14px 14px 4px; align-items: start; }
+    .pp-photo { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .pp-avatar { border-radius: 14px; border: 3px solid #fff; box-shadow: 0 0 0 1px #e7dfcc, 0 4px 10px rgba(28, 25, 23, .12); }
+    .pp-change { border: 0; background: none; color: var(--green); font-size: 13px; font-weight: 750; padding: 4px 8px; min-height: 32px; }
+    .pp-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 0; min-width: 0; }
+    .pp-fields div { min-width: 0; }
+    .pp-fields dt { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #8a7f6a; }
+    .pp-fields dd { margin: 1px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+    .pp-fields dd strong { font-size: 1.1rem; }
+    .pp-fields div:first-child, .pp-fields div:last-child { grid-column: 1 / -1; }
+    .pp-fields a { color: inherit; }
+    .pp-ok { color: #166534; font-weight: 750; }
+    .pp-off { color: #9a3412; font-weight: 750; }
+    .passport .totals { padding: 0 14px; }
+    .passport .totals span { background: rgba(255, 255, 255, .75); min-width: 0; font-size: 10px; overflow: hidden; text-overflow: ellipsis; }
+    .pp-alerts { margin: 6px 14px 0; font-size: 13px; }
+    .pp-mrz { margin: 8px 14px 0; padding: 6px 0; border-top: 1px dashed #d6ccb4; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; letter-spacing: .12em; color: #6b6250; white-space: nowrap; overflow: hidden; }
+    .passport .row-actions { padding: 0 14px 14px; }
+    @media (max-width: 380px) { .pp-body { grid-template-columns: 1fr; justify-items: center; } .pp-fields { width: 100%; } }
+    .avatar-editor { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+    .avatar-current .avatar { border-radius: 16px; }
+    .avatar-photo-actions { display: flex; flex-direction: column; gap: 8px; }
+    .photo-pick { display: inline-flex; align-items: center; justify-content: center; margin: 0; font-size: 15px; }
+    .avatar-picker { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+    .avatar-choice { padding: 3px; border: 2px solid transparent; border-radius: 50%; background: none; aspect-ratio: 1; min-width: 0; }
+    .avatar-choice svg { width: 100%; height: 100%; display: block; }
+    .avatar-choice[aria-pressed="true"] { border-color: var(--green); box-shadow: 0 0 0 2px #99d5c5; }
     .person { display: flex; align-items: center; }
     .sheet { position: fixed; inset: 0; z-index: 20000; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
     .backdrop { position: absolute; inset: 0; border: 0; background: rgba(28,25,23,.45); }
@@ -419,6 +470,6 @@
     </div>
   </div>
   <div id="toast" class="toast" hidden></div>
-  <script src="/js/elite-tasks.js?v=91"></script>
+  <script src="/js/elite-tasks.js?v=92"></script>
 </body>
 </html>
