@@ -844,6 +844,7 @@
             <button type="button" class="btn primary" data-action="edit-staff" data-id="${esc(person.id)}">Edit</button>
             <button type="button" class="btn ghost" data-action="copy-link" data-id="${esc(person.id)}" data-url="${esc(url)}">Copy link</button>
             <button type="button" class="btn ghost" data-action="toggle-staff" data-id="${esc(person.id)}" data-name="${esc(person.name)}" data-next="${person.active ? 'false' : 'true'}">${person.active ? 'Deactivate' : 'Activate'}</button>
+            ${person.name === 'Petra' ? '' : `<button type="button" class="btn danger" data-action="delete-staff" data-id="${esc(person.id)}" data-name="${esc(person.name)}">Delete</button>`}
           </div>
         </article>`;
       }).join('')}</div>
@@ -2159,6 +2160,17 @@
           : `/api/elite-tasks/blocks/${encodeURIComponent(target.dataset.id)}`;
         await api(path, { method: 'DELETE' });
         toast('Unavailable dates cleared');
+        await loadWeek({ keepScroll: true });
+      });
+      return;
+    }
+    if (action === 'delete-staff') {
+      const name = target.dataset.name;
+      if (!window.confirm(`Delete ${name} from the team?\n\nTheir private link stops working. Past cleans keep their name. Upcoming cleans assigned to ${name} become unassigned and stay on the calendar.`)) return;
+      guard(async () => {
+        const result = await api(`/api/elite-tasks/staff/${encodeURIComponent(target.dataset.id)}?today=${encodeURIComponent(todayISO())}`, { method: 'DELETE' });
+        const open = result && result.futureNowEmpty;
+        toast(open ? `${name} deleted. ${open} upcoming clean${open === 1 ? '' : 's'} now need${open === 1 ? 's' : ''} a cleaner.` : `${name} deleted`);
         await loadWeek({ keepScroll: true });
       });
       return;

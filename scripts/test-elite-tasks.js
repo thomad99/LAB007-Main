@@ -289,6 +289,100 @@ async function testCustomers() {
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
+async function testDeleteStaff() {
+  const previousPass = process.env.ELITE_TASKS_PASSWORD;
+  const previousDir = process.env.ELITE_TASKS_DATA_DIR;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elite-tasks-delete-'));
+  process.env.ELITE_TASKS_PASSWORD = 'test-pass';
+  process.env.ELITE_TASKS_DATA_DIR = dir;
+  const app = express();
+  app.use(express.json());
+  registerEliteTasksRoutes(app, {
+    readClientFull: () => ({ columns: ['Client ID', 'Name', 'Address'], rows: [{ 'Client ID': '#85', Name: 'Tracy', Address: 'Siesta' }] }),
+    writeClientFull: (data) => data
+  });
+  const server = await new Promise((resolve) => {
+    const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
+  });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const headers = { 'Content-Type': 'application/json', 'x-elite-tasks-password': 'test-pass' };
+    const range = 'from=2026-11-01&to=2026-12-31&today=2026-11-18';
+    const week = await (await fetch(`${base}/api/elite-tasks/week?${range}`, { headers })).json();
+    const sarah = week.staff.find((person) => person.name === 'Sarah');
+    const jill = week.staff.find((person) => person.name === 'Jill');
+    const petra = week.staff.find((person) => person.name === 'Petra');
+    const property = week.properties[0];
+    const book = (body) => fetch(`${base}/api/elite-tasks/jobs`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ propertyId: property.id, startTime: '10:00', durationMinutes: 120, recurrence: 'once', weeksAhead: 1, ...body })
+    });
+    assert.strictEqual((await book({ staffIds: [sarah.id], date: '2026-11-10' })).status, 201);
+    assert.strictEqual((await book({ staffIds: [sarah.id], date: '2026-11-20' })).status, 201);
+    assert.strictEqual((await book({ staffIds: [sarah.id, jill.id], date: '2026-11-25', startTime: '13:00' })).status, 201);
+    await fetch(`${base}/api/elite-tasks/me/blocks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-elite-tasks-token': sarah.token },
+      body: JSON.stringify({ startDate: '2026-12-01', endDate: '2026-12-02' })
+    });
+    const before = await (await fetch(`${base}/api/elite-tasks/week?${range}`, { headers })).json();
+    const solo = before.jobs.find((job) => job.date === '2026-11-20');
+    const pastJob = before.jobs.find((job) => job.date === '2026-11-10');
+    const cleaner = { 'x-elite-tasks-token': sarah.token };
+    assert.strictEqual((await fetch(`${base}/api/elite-tasks/me/jobs/${solo.id}/ack`, { method: 'POST', headers: cleaner })).status, 200);
+    assert.strictEqual((await fetch(`${base}/api/elite-tasks/me/jobs/${pastJob.id}/complete`, { method: 'POST', headers: cleaner })).status, 200);
+
+    const noAuth = await fetch(`${base}/api/elite-tasks/staff/${sarah.id}`, { method: 'DELETE' });
+    assert.strictEqual(noAuth.status, 401);
+    const petraRes = await fetch(`${base}/api/elite-tasks/staff/${petra.id}`, { method: 'DELETE', headers });
+    assert.strictEqual(petraRes.status, 400);
+
+    const res = await fetch(`${base}/api/elite-tasks/staff/${sarah.id}?today=2026-11-18`, { method: 'DELETE', headers });
+    const result = await res.json();
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(result.pastKept, 1);
+    assert.strictEqual(result.futureUnassigned, 2);
+    assert.strictEqual(result.futureNowEmpty, 1);
+    assert.strictEqual(result.blocksRemoved, 1);
+
+    const after = await (await fetch(`${base}/api/elite-tasks/week?${range}`, { headers })).json();
+    assert.ok(!after.staff.some((person) => person.id === sarah.id));
+    assert.strictEqual(after.blocks.length, 0);
+    const past = after.jobs.find((job) => job.date === '2026-11-10');
+    assert.strictEqual(past.staffName, 'Sarah (removed)');
+    assert.strictEqual(past.status, 'completed');
+    assert.deepStrictEqual(past.staffIds, []);
+    const empty = after.jobs.find((job) => job.date === '2026-11-20');
+    assert.deepStrictEqual(empty.staffIds, []);
+    assert.strictEqual(empty.staffName, '');
+    assert.strictEqual(empty.status, 'scheduled');
+    const shared = after.jobs.find((job) => job.date === '2026-11-25');
+    assert.deepStrictEqual(shared.staffIds, [jill.id]);
+    assert.strictEqual(shared.staffName, 'Jill');
+
+    const me = await fetch(`${base}/api/elite-tasks/me?${range}`, { headers: { 'x-elite-tasks-token': sarah.token } });
+    assert.strictEqual(me.status, 401);
+    const calendar = await fetch(`${base}/Elite-TaskMgmt/calendar/${sarah.token}.ics`);
+    assert.strictEqual(calendar.status, 404);
+
+    const report = await (await fetch(`${base}/api/elite-tasks/report?today=2026-11-18`, { headers })).json();
+    const names = report.weeks.flatMap((row) => row.cleaners.map((item) => item.name));
+    assert.ok(names.includes('Sarah (removed)'));
+
+    const readded = await fetch(`${base}/api/elite-tasks/staff`, { method: 'POST', headers, body: JSON.stringify({ name: 'Sarah' }) });
+    assert.strictEqual(readded.status, 201);
+    const again = await (await fetch(`${base}/api/elite-tasks/week?${range}`, { headers })).json();
+    assert.strictEqual(again.jobs.find((job) => job.date === '2026-11-10').staffName, 'Sarah (removed)');
+  } finally {
+    server.close();
+    if (previousPass == null) delete process.env.ELITE_TASKS_PASSWORD;
+    else process.env.ELITE_TASKS_PASSWORD = previousPass;
+    if (previousDir == null) delete process.env.ELITE_TASKS_DATA_DIR;
+    else process.env.ELITE_TASKS_DATA_DIR = previousDir;
+  }
+}
+
 async function testHttp() {
   const previousPass = process.env.ELITE_TASKS_PASSWORD;
   const previousDir = process.env.ELITE_TASKS_DATA_DIR;
@@ -868,6 +962,7 @@ async function main() {
   await testManagementCopy();
   await testExtraProperties();
   await testPaymentReport();
+  await testDeleteStaff();
   await testHttp();
   await testAssignmentEmail();
   console.log('elite tasks tests passed');
