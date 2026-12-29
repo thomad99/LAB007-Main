@@ -15,7 +15,7 @@
     [hidden] { display: none !important; }
     html, body { height: 100%; }
     body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Segoe UI", system-ui, -apple-system, sans-serif; line-height: 1.35; padding-bottom: calc(36px + env(safe-area-inset-bottom)); }
-    body.login, body.mode-cleaner { padding-bottom: 24px; }
+    body.login, body.mode-cleaner, body.mode-owner { padding-bottom: 24px; }
     button, input, textarea { font: inherit; color: inherit; }
     button { cursor: pointer; }
     button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #99d5c5; outline-offset: 2px; }
@@ -23,7 +23,7 @@
     .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
     body.mode-manager .chrome { position: sticky; top: 0; z-index: 20; background: var(--bg); }
     .refresh { width: 44px; height: 44px; border: 1px solid #d6d3d1; border-radius: 14px; background: #fff; color: var(--green); display: grid; place-items: center; padding: 0; flex: 0 0 auto; font-size: 28px; font-weight: 750; line-height: 1; }
-    body.mode-cleaner .refresh { display: none; }
+    body.mode-cleaner .refresh, body.mode-owner .refresh { display: none; }
     .eyebrow { margin: 0; color: var(--green); font-size: 13px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
     h1 { margin: 2px 0 0; font-size: clamp(1.5rem, 5vw, 2rem); line-height: 1.1; }
     h2 { margin: 0; font-size: 1.25rem; }
@@ -84,6 +84,7 @@
     .gcal-event.scheduled { background: #fecaca; color: #7f1d1d; }
     .gcal-event.acknowledged { background: #bbf7d0; color: #14532d; }
     .gcal-event.completed { background: #166534; color: #f0fdf4; }
+    .gcal-event.unassigned { background: #7f1d1d; color: #fff; }
     .gcal-event.personal { background: #dbeafe; color: #1e3a8a; box-shadow: inset 3px 0 0 #3b82f6; font-style: italic; }
     .gcal-event span { display: block; flex: 0 0 16px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .gcal-event span + span { font-weight: 650; }
@@ -109,6 +110,15 @@
     .pill.acknowledged { background: #bbf7d0; color: #14532d; }
     .pill.completed { background: #166534; color: #f0fdf4; }
     .pill.personal { background: #dbeafe; color: #1e3a8a; }
+    .pill.unassigned { background: #7f1d1d; color: #fff; }
+    .owner-booked { color: #7f1d1d; font-weight: 750; }
+    .owner-card { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 18px; background: #fff; border: 1px solid #e7e5e4; box-shadow: 0 6px 18px rgba(28, 25, 23, .06); }
+    .owner-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .owner-head h3 { margin: 0 0 2px; font-size: 18px; }
+    .owner-head .hint { margin: 0; overflow-wrap: anywhere; }
+    .owner-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .owner-chip { padding: 3px 10px; border-radius: 999px; background: #ecfdf5; color: #065f46; font-size: 13px; font-weight: 700; }
+    .owner-card .row-actions { margin-top: 0; }
     .visit.personal .visit-avatar { background: #dbeafe; color: #1e3a8a; }
     .job-actions { display: flex; flex-direction: column; gap: 8px; padding: 0 10px 10px; }
     .door { margin-top: 8px; background: #f5f5f4; border-radius: 12px; padding: 8px 10px; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
@@ -493,6 +503,6 @@
     </div>
   </div>
   <div id="toast" class="toast" hidden></div>
-  <script src="/js/elite-tasks.js?v=98"></script>
+  <script src="/js/elite-tasks.js?v=99"></script>
 </body>
 </html>

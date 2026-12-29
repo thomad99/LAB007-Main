@@ -1,7 +1,9 @@
 (() => {
-  const TOKEN_MATCH = location.pathname.match(/\/Elite-TaskMgmt\/(?:(?:c|[a-z0-9-]+)\/)?([a-f0-9]{8})\/?$/i);
+  const OWNER_MATCH = location.pathname.match(/\/Elite-TaskMgmt\/o\/([a-f0-9]{32})\/?$/i);
+  const OWNER_TOKEN = OWNER_MATCH ? OWNER_MATCH[1].toLowerCase() : '';
+  const TOKEN_MATCH = OWNER_TOKEN ? null : location.pathname.match(/\/Elite-TaskMgmt\/(?:(?:c|[a-z0-9-]+)\/)?([a-f0-9]{8})\/?$/i);
   const TOKEN = TOKEN_MATCH ? decodeURIComponent(TOKEN_MATCH[1]) : '';
-  const MODE = TOKEN ? 'cleaner' : 'manager';
+  const MODE = OWNER_TOKEN ? 'owner' : TOKEN ? 'cleaner' : 'manager';
   const PASS_KEY = 'eliteTasksPassword';
   const REC = {
     once: 'One time',
@@ -49,7 +51,7 @@
   const toolbar = document.getElementById('toolbar');
   const tabs = document.getElementById('tabs');
   const bottomNav = document.getElementById('bottomNav');
-  document.body.classList.add(MODE === 'cleaner' ? 'mode-cleaner' : 'mode-manager');
+  document.body.classList.add(MODE === 'cleaner' ? 'mode-cleaner' : MODE === 'owner' ? 'mode-owner' : 'mode-manager');
 
   function esc(value) {
     return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
@@ -254,7 +256,7 @@
   }
 
   function showLogin(message) {
-    if (MODE === 'cleaner') return showCleanerError(message || 'This link is not valid.');
+    if (MODE === 'cleaner' || MODE === 'owner') return showCleanerError(message || 'This link is not valid.');
     hideBoot();
     document.body.classList.remove('kiosk');
     document.body.classList.add('login');
@@ -272,7 +274,7 @@
     document.body.classList.add('login');
     gate.hidden = false;
     shell.hidden = true;
-    gate.innerHTML = `<div class="login-card"><p class="eyebrow">Elite Cleaning Services</p><h1>Link not valid</h1><p>${esc(message || 'Ask for a new cleaner link.')}</p></div>`;
+    gate.innerHTML = `<div class="login-card"><p class="eyebrow">Elite Cleaning Services</p><h1>Link not valid</h1><p>${esc(message || (MODE === 'owner' ? 'Ask Elite Cleaning for a new owner link.' : 'Ask for a new cleaner link.'))}</p></div>`;
   }
 
   function showShell() {
@@ -288,6 +290,7 @@
     if (options && options.body) headers['Content-Type'] = 'application/json';
     if (MODE === 'manager' && state.password) headers['x-elite-tasks-password'] = state.password;
     if (MODE === 'cleaner') headers['x-elite-tasks-token'] = TOKEN;
+    if (MODE === 'owner') headers['x-elite-owner-token'] = OWNER_TOKEN;
     let response;
     try {
       response = await fetch(url, { ...options, headers, cache: 'no-store' });
@@ -383,7 +386,7 @@
   async function loadWeek(options) {
     const opts = options || {};
     const y = window.scrollY;
-    const path = MODE === 'cleaner' ? '/api/elite-tasks/me' : '/api/elite-tasks/week';
+    const path = MODE === 'cleaner' ? '/api/elite-tasks/me' : MODE === 'owner' ? '/api/elite-tasks/owner' : '/api/elite-tasks/week';
     state.data = await api(`${path}?${weekQuery()}`);
     const previous = document.getElementById('gcal');
     if (opts.preserveEdge && previous) {
@@ -445,6 +448,11 @@
       who.innerHTML = `${me ? avatarMarkup(me, 28, 'who-avatar') : ''}<span>${esc(name)} · your cleans</span>`;
       hydrateStaffPhotos(who);
       who.hidden = false;
+    } else if (MODE === 'owner') {
+      const me = state.data && state.data.owner;
+      who.innerHTML = `${me ? avatarMarkup(me, 28, 'who-avatar', 'owners') : ''}<span>${esc(me ? me.name : 'Owner')} · your properties</span>`;
+      hydrateStaffPhotos(who);
+      who.hidden = false;
     } else {
       who.textContent = '';
       who.hidden = true;
@@ -459,6 +467,7 @@
     view.classList.toggle('fill', state.screen === 'week');
     if (state.screen === 'properties' && MODE === 'manager') renderProperties();
     else if (state.screen === 'staff' && MODE === 'manager') renderStaff();
+    else if (state.screen === 'owners' && MODE === 'manager') renderOwners();
     else if (state.screen === 'reports' && MODE === 'manager') renderReports();
     else if (state.screen === 'invoices' && MODE === 'manager') renderInvoices();
     else renderWeek();
@@ -473,7 +482,7 @@
       menuOpen = false;
       return;
     }
-    const main = [['week', 'Tasks'], ['properties', 'Properties'], ['staff', 'Staff'], ['reports', 'Reports'], ['invoices', 'Invoices']];
+    const main = [['week', 'Tasks'], ['properties', 'Properties'], ['staff', 'Staff'], ['owners', 'Owners'], ['reports', 'Reports'], ['invoices', 'Invoices']];
     const button = ([id, label]) => `<button type="button" data-action="screen" data-screen="${id}" class="${state.screen === id ? 'on' : ''}">${label}</button>`;
     tabs.innerHTML = main.map(button).join('');
     const handle = `<button type="button" class="bottom-handle" data-action="toggle-menu" aria-expanded="${menuOpen ? 'true' : 'false'}" aria-label="${menuOpen ? 'Close menu' : 'Open menu'}"><span></span></button>`;
@@ -501,7 +510,7 @@
       <div class="weekbar">
         <div class="week-nav">
           <button type="button" class="btn ghost" data-action="this-week">Today</button>
-          <button type="button" class="btn ghost icon-btn" data-action="open-settings" aria-label="Settings">${sliderIcon}</button>
+          ${MODE === 'owner' ? '' : `<button type="button" class="btn ghost icon-btn" data-action="open-settings" aria-label="Settings">${sliderIcon}</button>`}
         </div>
       </div>
       ${filters}`;
@@ -627,9 +636,10 @@
         <div class="gcal-body">
           ${days.map((date) => {
             const dayJobs = byDate.get(date) || [];
-            return `<div class="gcal-col ${date === today ? 'today' : ''}" data-date="${date}"${MODE === 'manager' ? ' data-action="add"' : ''}>
+            const canAdd = MODE === 'manager' || (MODE === 'owner' && date >= today);
+            return `<div class="gcal-col ${date === today ? 'today' : ''}" data-date="${date}"${canAdd ? ' data-action="add"' : ''}>
               ${dayJobs.map((job) => renderEvent(job)).join('')}
-              ${MODE === 'manager' ? `<button type="button" class="gcal-add-slot" data-action="add" data-date="${date}" aria-label="Add clean on ${esc(date)}"></button>` : ''}
+              ${canAdd ? `<button type="button" class="gcal-add-slot" data-action="add" data-date="${date}" aria-label="Add clean on ${esc(date)}"></button>` : ''}
             </div>`;
           }).join('')}
         </div>
@@ -752,10 +762,34 @@
     </button>`;
   }
 
+  function ownerStatus(job) {
+    if (job.status === 'completed') return 'Completed';
+    if (!job.assigned) return 'Awaiting cleaner';
+    return job.status === 'acknowledged' ? 'Confirmed' : 'Cleaner assigned';
+  }
+
+  function renderOwnerEvent(job) {
+    const tone = !job.assigned && job.status !== 'completed' ? 'unassigned' : (job.status === 'acknowledged' || job.status === 'completed' ? job.status : 'scheduled');
+    const place = placeLabel(job);
+    const label = `${place}, ${ownerStatus(job)}`;
+    return `<button type="button" class="gcal-event ${tone}" data-action="open-job" data-id="${esc(job.id)}" data-time="${esc(job.startTime)}" title="${esc(label)}" aria-label="${esc(label)}">
+      <span>${esc(place)}</span>
+      <span>${esc(ownerStatus(job))}</span>
+    </button>`;
+  }
+
   function renderEvent(job) {
     if (job.personal) return renderPersonalEvent(job);
-    const tone = job.status === 'acknowledged' || job.status === 'completed' ? job.status : 'scheduled';
+    if (MODE === 'owner') return renderOwnerEvent(job);
     const place = placeLabel(job);
+    if (!jobStaffIds(job).length && job.status !== 'completed') {
+      const label = `${place}, cleaner N/A`;
+      return `<button type="button" class="gcal-event unassigned" data-action="open-job" data-id="${esc(job.id)}" data-time="${esc(job.startTime)}" title="${esc(label)}" aria-label="${esc(label)}">
+      <span>${esc(place)}</span>
+      <span>N/A</span>
+    </button>`;
+    }
+    const tone = job.status === 'acknowledged' || job.status === 'completed' ? job.status : 'scheduled';
     const who = cleanerFirstNames(job);
     const label = who ? `${place}, ${who}` : place;
     return `<button type="button" class="gcal-event ${tone}" data-action="open-job" data-id="${esc(job.id)}" data-time="${esc(job.startTime)}" title="${esc(label)}" aria-label="${esc(label)}">
@@ -807,6 +841,7 @@
         <div class="detail-tile code"><span class="tile-label">Door code</span><strong>${property.doorCode ? esc(property.doorCode) : 'Not set'}</strong></div>
         <div class="detail-tile"><span class="tile-label">Payment</span><strong>${property.cleanerPay ? esc(property.cleanerPay) : 'Not set'}</strong></div>
         <div class="detail-tile"><span class="tile-label">Invoice</span><strong>${property.invoice === true ? 'Enabled' : 'Disabled'}</strong></div>
+        <div class="detail-tile"><span class="tile-label">Owner</span><strong>${esc(ownerName(property.ownerId) || 'None')}</strong></div>
         <div class="detail-tile"><span class="tile-label">Times cleaned</span><strong>${Number(property.cleanedTotal) || 0}</strong>${Number(property.bookedTotal) ? `<span class="hint">${Number(property.bookedTotal)} booked, not completed yet</span>` : ''}</div>
         <div class="detail-tile"><span class="tile-label">Notes</span><strong class="pre">${property.notes ? esc(property.notes) : 'None'}</strong></div>
       </div>
@@ -883,9 +918,9 @@
     return `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle cx="32" cy="32" r="32" fill="${avatar.bg}"/>${avatar.art}</svg>`;
   }
 
-  function avatarMarkup(person, size, extra) {
+  function avatarMarkup(person, size, extra, kind) {
     const photo = person && person.photoId
-      ? ` data-photo-staff="${esc(person.id)}" data-photo-id="${esc(person.photoId)}"`
+      ? ` data-photo-staff="${esc(person.id)}" data-photo-id="${esc(person.photoId)}" data-photo-kind="${kind === 'owners' ? 'owners' : 'staff'}"`
       : '';
     return `<span class="avatar ${extra || ''}" style="--avatar-size:${size}px"${photo}>${avatarSvg(person && person.avatar)}</span>`;
   }
@@ -894,7 +929,8 @@
 
   function hydrateStaffPhotos(root) {
     (root || document).querySelectorAll('[data-photo-staff]').forEach((el) => {
-      const key = `${el.dataset.photoStaff}:${el.dataset.photoId}`;
+      const kind = el.dataset.photoKind === 'owners' ? 'owners' : 'staff';
+      const key = `${kind}:${el.dataset.photoStaff}:${el.dataset.photoId}`;
       const show = (url) => {
         if (!el.isConnected) return;
         el.innerHTML = `<img src="${url}" alt="">`;
@@ -909,7 +945,8 @@
       const headers = {};
       if (MODE === 'manager' && state.password) headers['x-elite-tasks-password'] = state.password;
       if (MODE === 'cleaner') headers['x-elite-tasks-token'] = TOKEN;
-      const pending = fetch(`/api/elite-tasks/staff/${encodeURIComponent(el.dataset.photoStaff)}/photo`, { headers, cache: 'no-store' })
+      if (MODE === 'owner') headers['x-elite-owner-token'] = OWNER_TOKEN;
+      const pending = fetch(`/api/elite-tasks/${kind}/${encodeURIComponent(el.dataset.photoStaff)}/photo`, { headers, cache: 'no-store' })
         .then((response) => (response.ok ? response.blob() : null))
         .then((blob) => {
           const url = blob ? URL.createObjectURL(blob) : '';
@@ -1022,6 +1059,159 @@
         <button class="btn primary block" type="submit">Add cleaner</button>
       </form>`;
     hydrateStaffPhotos(view);
+  }
+
+  function owners() {
+    const list = (state.data && Array.isArray(state.data.owners)) ? state.data.owners.slice() : [];
+    return list.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+  }
+
+  function ownerName(id) {
+    const owner = id ? owners().find((item) => item.id === id) : null;
+    return owner ? owner.name : '';
+  }
+
+  function ownerUrl(owner) {
+    return `${location.origin}/Elite-TaskMgmt/o/${owner.token}`;
+  }
+
+  function ownerField(selected) {
+    const list = owners();
+    return `<label>Owner
+      <select name="ownerId">
+        <option value="">No owner</option>
+        ${list.map((owner) => `<option value="${esc(owner.id)}"${owner.id === selected ? ' selected' : ''}>${esc(owner.name)}</option>`).join('')}
+      </select>
+    </label>
+    <p class="hint">${list.length ? 'The owner can see and book cleans for this property from their owner link.' : 'Add owners on the Owners tab to link them to properties.'}</p>`;
+  }
+
+  function propertyLabelById(id) {
+    const property = ((state.data && state.data.properties) || []).find((item) => item.id === id);
+    return property ? (property.propertyName || property.label || property.name || 'Property') : '';
+  }
+
+  function renderOwnerCard(owner) {
+    const props = (owner.properties || []).map(propertyLabelById).filter(Boolean);
+    return `<article class="owner-card">
+      <div class="owner-head">
+        ${avatarMarkup(owner, 64, 'owner-avatar', 'owners')}
+        <div class="grow">
+          <h3>${esc(owner.name)}</h3>
+          <p class="hint">${owner.email ? esc(owner.email) : 'No email'} · ${owner.phone ? `<a href="tel:${esc(owner.phone.replace(/[^0-9+]/g, ''))}">${esc(owner.phone)}</a>` : 'No phone'}</p>
+        </div>
+      </div>
+      <div class="owner-props">
+        <span class="tile-label">Properties (${props.length})</span>
+        ${props.length ? `<div class="owner-chips">${props.map((name) => `<span class="owner-chip">${esc(name)}</span>`).join('')}</div>` : '<p class="hint">None yet. Set the Owner field on a property.</p>'}
+      </div>
+      <div class="row-actions">
+        <button type="button" class="btn primary" data-action="edit-owner" data-id="${esc(owner.id)}">Edit</button>
+        <button type="button" class="btn ghost" data-action="copy-link" data-url="${esc(ownerUrl(owner))}">Copy link</button>
+        <button type="button" class="btn ghost" data-action="rotate-owner" data-id="${esc(owner.id)}" data-name="${esc(owner.name)}">New link</button>
+        <button type="button" class="btn danger" data-action="delete-owner" data-id="${esc(owner.id)}" data-name="${esc(owner.name)}">Delete</button>
+      </div>
+    </article>`;
+  }
+
+  function renderOwners() {
+    const list = owners();
+    view.innerHTML = `<p class="hint">Each owner gets a private link. Through it they see a calendar of their own properties only, and can book or cancel upcoming cleans there. Cleans they book arrive unassigned (dark red) until a cleaner is assigned. "New link" stops the old one working.</p>
+      <div class="staff-grid">${list.length ? list.map(renderOwnerCard).join('') : '<p class="hint">No owners yet. Add one below.</p>'}</div>
+      <form id="addOwnerForm" class="panel" style="margin-top:12px">
+        <h2>Add an owner</h2>
+        <label>Name<input name="name" type="text" maxlength="80" required placeholder="Owner name"></label>
+        <label>Email<input name="email" type="email" maxlength="120" placeholder="Optional"></label>
+        <label>Phone<input name="phone" type="tel" maxlength="30" placeholder="Optional"></label>
+        <button class="btn primary block" type="submit">Add owner</button>
+      </form>`;
+    hydrateStaffPhotos(view);
+  }
+
+  function openOwnerEditor(id) {
+    const owner = owners().find((item) => item.id === id);
+    if (!owner) return;
+    openSheet(`<form id="ownerForm" data-id="${esc(owner.id)}">
+      ${sheetHead('Edit owner')}
+      <div class="avatar-editor">
+        <div class="avatar-current">${avatarMarkup(owner, 88, '', 'owners')}</div>
+        <div class="avatar-photo-actions">
+          <label class="btn ghost small photo-pick">${owner.photoId ? 'Replace photo' : 'Upload photo'}<input type="file" accept="image/*" data-staff-photo="${esc(owner.id)}" data-photo-kind="owners" hidden></label>
+          ${owner.photoId ? `<button type="button" class="btn ghost small" data-action="remove-staff-photo" data-kind="owners" data-id="${esc(owner.id)}">Remove photo</button>` : ''}
+        </div>
+      </div>
+      <input type="hidden" name="avatar" value="${esc(owner.avatar || '')}">
+      <label>Character${owner.photoId ? ' <span class="hint">(picking one replaces the photo)</span>' : ''}</label>
+      <div class="avatar-picker">${AVATAR_KEYS.map((key) => `<button type="button" class="avatar-choice" data-action="pick-avatar" data-value="${key}" aria-label="${esc(AVATARS[key].label)}" aria-pressed="${!owner.photoId && key === owner.avatar ? 'true' : 'false'}">${avatarSvg(key)}</button>`).join('')}</div>
+      <label>Name<input name="name" type="text" maxlength="80" required value="${esc(owner.name || '')}"></label>
+      <label>Email<input name="email" type="email" maxlength="120" value="${esc(owner.email || '')}" placeholder="name@email.com"></label>
+      <label>Phone<input name="phone" type="tel" maxlength="30" value="${esc(owner.phone || '')}" placeholder="941 555 0100"></label>
+      <p class="hint">Email and phone are only shown to managers.</p>
+      <button class="btn primary block" type="submit" style="margin-top:14px">Save</button>
+    </form>`);
+    hydrateStaffPhotos(document.getElementById('sheetBody'));
+  }
+
+  function ownerProperties() {
+    return (state.data && Array.isArray(state.data.properties)) ? state.data.properties : [];
+  }
+
+  function ownerToday() {
+    return (state.data && state.data.today) || todayISO();
+  }
+
+  function openOwnerAdd(date) {
+    const props = ownerProperties();
+    if (!props.length) {
+      toast('No properties are linked to you yet. Ask Elite Cleaning to add them.');
+      return;
+    }
+    const today = ownerToday();
+    const day = date && date >= today ? date : today;
+    openSheet(`<form id="ownerJobForm">
+      ${sheetHead('Book a clean')}
+      <label>Property
+        <select name="propertyId" required>
+          ${props.map((item, index) => `<option value="${esc(item.id)}"${index === 0 ? ' selected' : ''}>${esc(item.name)}</option>`).join('')}
+        </select>
+      </label>
+      <label>Date<input name="date" type="date" required min="${esc(today)}" value="${esc(day)}"></label>
+      <label>Start time</label>
+      <input type="hidden" name="startTime" value="10:00">
+      ${choiceButtons('startTime', TIMES.map((time) => [time, formatTime(time)]), '10:00')}
+      <label>Length</label>
+      <input type="hidden" name="durationMinutes" value="120">
+      ${choiceButtons('durationMinutes', HOUR_CHOICES, '120')}
+      <p class="hint">Elite Cleaning assigns a cleaner after you book.</p>
+      <button class="btn primary block" type="submit" style="margin-top:14px">Book clean</button>
+    </form>`);
+  }
+
+  function openOwnerJob(id) {
+    const job = ((state.data && state.data.jobs) || []).find((item) => item.id === id);
+    if (!job) return;
+    const place = placeLabel(job);
+    const when = `${visitDate(job.date)}, ${formatRange(job.startTime, job.durationMinutes)}`;
+    openSheet(`<div class="visit" data-visit="${esc(job.id)}">
+      <div class="visit-top">
+        <div>
+          <p class="visit-date">${esc(visitDate(job.date))}</p>
+          <h2 id="sheetTitle" tabindex="-1">${esc(place)}</h2>
+        </div>
+        <div class="visit-tools">
+          <button type="button" class="visit-close" data-action="close-sheet" aria-label="Close">×</button>
+        </div>
+      </div>
+      <div class="visit-when">
+        <p class="visit-time">${visitIcon('clock')}<span>${esc(formatRange(job.startTime, job.durationMinutes))}</span></p>
+        <span class="pill ${job.assigned || job.status === 'completed' ? esc(job.status) : 'unassigned'}">${esc(ownerStatus(job))}</span>
+      </div>
+      ${job.address && job.address.toLowerCase() !== place.toLowerCase() ? `<div class="visit-row">${visitIcon('pin')}<div class="grow"><span class="tile-label">Address</span><strong class="pre">${esc(job.address)}</strong></div></div>` : ''}
+      ${job.bookedByYou ? '<p class="hint">You booked this clean.</p>' : ''}
+      ${job.canRemove
+        ? `<button type="button" class="btn danger block" data-action="owner-remove-job" data-id="${esc(job.id)}" data-name="${esc(place)}" data-when="${esc(when)}" style="margin-top:14px">Remove this clean</button>`
+        : `<p class="hint">${job.status === 'completed' ? 'Completed cleans cannot be removed.' : 'Past cleans cannot be removed.'}</p>`}
+    </div>`, 'visit');
   }
 
   function mailNote(result) {
@@ -1491,6 +1681,7 @@
         <span class="visit-avatar">${esc(initials(job.staffName))}</span>
         <div class="grow"><span class="tile-label">Assigned cleaner</span><strong>${esc(job.staffName || 'Unassigned')}</strong></div>
       </div>
+      ${job.bookedByOwner ? `<p class="hint owner-booked">Booked by owner ${esc(job.bookedByOwner)}${jobStaffIds(job).length ? '' : ' · assign a cleaner below'}</p>` : ''}
       <div class="visit-row">
         ${visitIcon('pin')}
         <div class="grow"><span class="tile-label">Property / address</span><strong>${esc(place)}</strong>${showAddress ? `<span class="pre">${esc(address)}</span>` : ''}</div>
@@ -2119,6 +2310,7 @@
       <label>Door code<input name="doorCode" type="text" maxlength="80" autocomplete="off" placeholder="Optional"></label>
       <label>Payment<input name="cleanerPay" type="text" maxlength="40" inputmode="decimal" autocomplete="off" placeholder="Amount paid to the cleaner"></label>
       ${invoiceField(false)}
+      ${ownerField('')}
       <label>Notes<textarea name="notes" maxlength="4000" rows="3" placeholder="Optional"></textarea></label>
       <button class="btn primary block" type="submit">Add property</button>
     </form>`);
@@ -2136,6 +2328,7 @@
       <label>Door code<input name="doorCode" type="text" maxlength="80" autocomplete="off" value="${esc(property.doorCode || '')}"></label>
       <label>Payment<input name="cleanerPay" type="text" maxlength="40" inputmode="decimal" autocomplete="off" placeholder="Amount paid to the cleaner" value="${esc(property.cleanerPay || '')}"></label>
       ${invoiceField(property.invoice === true)}
+      ${ownerField(property.ownerId || '')}
       <label>Notes<textarea name="notes" maxlength="4000" rows="4">${esc(property.notes || '')}</textarea></label>
       <p class="hint">Saved only on this schedule. Cleaners see the payment when they open a booking. Invoice is visible to managers only.</p>
       <button class="btn primary block" type="submit">Save property</button>
@@ -2427,10 +2620,12 @@
       return;
     }
     if (action === 'add') {
+      if (MODE === 'owner') return openOwnerAdd(target.dataset.date || todayISO());
       if (MODE === 'manager' && state.screen === 'properties') return openNewProperty();
+      if (MODE === 'manager' && state.screen === 'owners') return document.querySelector('#addOwnerForm input[name="name"]')?.focus();
       return openAdd(target.dataset.date || todayISO());
     }
-    if (action === 'open-job') return openJob(target.dataset.id);
+    if (action === 'open-job') return MODE === 'owner' ? openOwnerJob(target.dataset.id) : openJob(target.dataset.id);
     if (action === 'edit-job') {
       const job = ((state.data && state.data.jobs) || []).find((item) => item.id === target.dataset.id);
       if (job) openEdit(job);
@@ -2751,7 +2946,7 @@
       return;
     }
     if (action === 'pick-avatar') {
-      const form = target.closest('#staffForm');
+      const form = target.closest('#staffForm, #ownerForm');
       if (!form) return;
       form.elements.namedItem('avatar').value = target.dataset.value;
       form.dataset.avatarPicked = '1';
@@ -2762,11 +2957,43 @@
     }
     if (action === 'remove-staff-photo') {
       if (!window.confirm('Remove this photo and use a character instead?')) return;
+      const kind = target.dataset.kind === 'owners' ? 'owners' : 'staff';
       guard(async () => {
-        await api(`/api/elite-tasks/staff/${encodeURIComponent(target.dataset.id)}/photo`, { method: 'DELETE' });
+        await api(`/api/elite-tasks/${kind}/${encodeURIComponent(target.dataset.id)}/photo`, { method: 'DELETE' });
         toast('Photo removed');
         await loadWeek({ keepScroll: true });
-        openStaffEditor(target.dataset.id);
+        if (kind === 'owners') openOwnerEditor(target.dataset.id);
+        else openStaffEditor(target.dataset.id);
+      });
+      return;
+    }
+    if (action === 'edit-owner') return openOwnerEditor(target.dataset.id);
+    if (action === 'rotate-owner') {
+      if (!window.confirm(`Make a new link for ${target.dataset.name}? The old link stops working straight away.`)) return;
+      guard(async () => {
+        await api(`/api/elite-tasks/owners/${encodeURIComponent(target.dataset.id)}`, { method: 'PATCH', body: JSON.stringify({ rotateToken: true }) });
+        toast('New owner link made. Copy it and send it to the owner.');
+        await loadWeek({ keepScroll: true });
+      });
+      return;
+    }
+    if (action === 'delete-owner') {
+      const name = target.dataset.name;
+      if (!window.confirm(`Delete owner ${name}?\n\nTheir link stops working and their properties go back to no owner. Cleans already on the calendar stay.`)) return;
+      guard(async () => {
+        await api(`/api/elite-tasks/owners/${encodeURIComponent(target.dataset.id)}`, { method: 'DELETE' });
+        toast(`${name} deleted`);
+        await loadWeek({ keepScroll: true });
+      });
+      return;
+    }
+    if (action === 'owner-remove-job') {
+      if (!window.confirm(`Remove the ${target.dataset.name} clean on ${target.dataset.when}?`)) return;
+      guard(async () => {
+        await api(`/api/elite-tasks/owner/jobs/${encodeURIComponent(target.dataset.id)}`, { method: 'DELETE' });
+        toast('Clean removed');
+        closeSheet();
+        await loadWeek({ keepScroll: true });
       });
       return;
     }
@@ -2826,6 +3053,7 @@
     const photoInput = event.target.dataset && event.target.dataset.staffPhoto ? event.target : null;
     if (photoInput && photoInput.files && photoInput.files[0]) {
       const staffId = photoInput.dataset.staffPhoto;
+      const kind = photoInput.dataset.photoKind === 'owners' ? 'owners' : 'staff';
       const file = photoInput.files[0];
       guard(async () => {
         if (!/^image\//.test(file.type || '')) throw new Error('Choose a photo.');
@@ -2835,12 +3063,13 @@
         body.append('photo', shrunk, 'photo.jpg');
         const headers = {};
         if (state.password) headers['x-elite-tasks-password'] = state.password;
-        const response = await fetch(`/api/elite-tasks/staff/${encodeURIComponent(staffId)}/photo`, { method: 'POST', headers, body });
+        const response = await fetch(`/api/elite-tasks/${kind}/${encodeURIComponent(staffId)}/photo`, { method: 'POST', headers, body });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'Could not upload that photo.');
         toast('Photo saved');
         await loadWeek({ keepScroll: true });
-        openStaffEditor(staffId);
+        if (kind === 'owners') openOwnerEditor(staffId);
+        else openStaffEditor(staffId);
       });
       return;
     }
@@ -2903,6 +3132,7 @@
             doorCode: form.elements.namedItem('doorCode').value,
             cleanerPay: form.elements.namedItem('cleanerPay').value,
             invoice: form.elements.namedItem('invoice').value === '1',
+            ownerId: form.elements.namedItem('ownerId').value,
             notes: form.elements.namedItem('notes').value
           })
         });
@@ -2923,6 +3153,7 @@
             doorCode: form.elements.namedItem('doorCode').value,
             cleanerPay: form.elements.namedItem('cleanerPay').value,
             invoice: form.elements.namedItem('invoice').value === '1',
+            ownerId: form.elements.namedItem('ownerId') ? form.elements.namedItem('ownerId').value : '',
             notes: form.elements.namedItem('notes').value
           })
         });
@@ -2953,6 +3184,60 @@
       });
       return;
     }
+    if (form.id === 'addOwnerForm') {
+      event.preventDefault();
+      guard(async () => {
+        await api('/api/elite-tasks/owners', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: form.elements.namedItem('name').value,
+            email: form.elements.namedItem('email').value,
+            phone: form.elements.namedItem('phone').value
+          })
+        });
+        toast('Owner added. Copy their link and send it to them.');
+        await loadWeek({ keepScroll: true });
+      });
+      return;
+    }
+    if (form.id === 'ownerForm') {
+      event.preventDefault();
+      guard(async () => {
+        await api(`/api/elite-tasks/owners/${encodeURIComponent(form.dataset.id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            name: form.elements.namedItem('name').value,
+            email: form.elements.namedItem('email').value,
+            phone: form.elements.namedItem('phone').value,
+            ...(form.dataset.avatarPicked === '1' ? { avatar: form.elements.namedItem('avatar').value } : {})
+          })
+        });
+        toast('Owner saved');
+        closeSheet();
+        await loadWeek({ keepScroll: true });
+      });
+      return;
+    }
+    if (form.id === 'ownerJobForm') {
+      event.preventDefault();
+      guard(async () => {
+        const date = form.elements.namedItem('date').value;
+        await api('/api/elite-tasks/owner/jobs', {
+          method: 'POST',
+          body: JSON.stringify({
+            propertyId: form.elements.namedItem('propertyId').value,
+            date,
+            startTime: form.elements.namedItem('startTime').value,
+            durationMinutes: Number(form.elements.namedItem('durationMinutes').value)
+          })
+        });
+        toast('Clean booked. Elite Cleaning will assign a cleaner.');
+        closeSheet();
+        showBooked(date);
+        await loadWeek();
+      });
+      return;
+    }
     if (form.id === 'addStaffForm') {
       event.preventDefault();
       guard(async () => {
@@ -2980,7 +3265,7 @@
     }
   });
 
-  if (MODE === 'cleaner') {
+  if (MODE === 'cleaner' || MODE === 'owner') {
     loadWeek().catch((err) => showCleanerError(err.message));
   } else if (state.password) {
     loadWeek().catch((err) => {
