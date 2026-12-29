@@ -1493,7 +1493,7 @@
         <div class="week-chart-wrap">
           <canvas id="weekChart" aria-label="Invoice totals chart"></canvas>
         </div>
-        <p class="hint" id="weekHint">Totals are grouped Monday through Sunday by cleaning/service date.</p>
+        <p class="hint" id="weekHint">Billing week runs Tuesday through Monday (invoiced Monday evening), by cleaning/service date.</p>
       </div>
     </section>
 
@@ -1787,11 +1787,9 @@
         return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
       }
 
-      function startOfWeekMonday(date = easternLocalDate()) {
+      function startOfBillingWeek(date = easternLocalDate()) {
         const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-        const day = d.getDay();
-        const diff = day === 0 ? -6 : 1 - day;
-        d.setDate(d.getDate() + diff);
+        d.setDate(d.getDate() - ((d.getDay() - 2 + 7) % 7));
         d.setHours(0, 0, 0, 0);
         return d;
       }
@@ -3367,7 +3365,7 @@
         const padL = 40;
         const padR = 16;
         const padT = 28;
-        const padB = 40;
+        const padB = 54;
         const chartW = width - padL - padR;
         const chartH = height - padT - padB;
         const barW = chartW / Math.max(lastDashBars.length, 1);
@@ -3393,6 +3391,14 @@
           ctx.textAlign = 'center';
           ctx.textBaseline = 'top';
           ctx.fillText(day.label || '', padL + i * barW + barW / 2, height - padB + 10);
+          const range = String(day.dateLabel || '').replace(/(\d{1,2}\/\d{1,2})\/\d{2}(?=–|$)/g, '$1');
+          if (range) {
+            ctx.font = '11px Segoe UI, Arial, sans-serif';
+            ctx.fillStyle = 'rgba(222,214,199,.7)';
+            if (ctx.measureText(range).width <= barW - 4) {
+              ctx.fillText(range, padL + i * barW + barW / 2, height - padB + 27);
+            }
+          }
           if (value > 0) {
             ctx.fillStyle = '#fff8e8';
             ctx.textBaseline = 'bottom';
@@ -3409,17 +3415,17 @@
           weekPrevBtn.textContent = '← Previous month';
           weekNextBtn.textContent = 'Next month →';
           weekTotalLabel.textContent = 'Month total';
-          weekHint.textContent = 'Bars are weeks within the selected month (Mon–Sun weeks, clipped to the month).';
+          weekHint.textContent = 'Bars are Tuesday–Monday billing weeks invoiced (on the Monday) in the selected month, by cleaning/service date.';
         } else if (dashMode === 'month') {
           weekPrevBtn.textContent = '← Previous year';
           weekNextBtn.textContent = 'Next year →';
           weekTotalLabel.textContent = 'Year total';
-          weekHint.textContent = 'Bars are months within the selected year by cleaning/service date.';
+          weekHint.textContent = 'Bars are billing months: the Tuesday–Monday weeks whose invoicing Monday falls in that month, by cleaning/service date.';
         } else {
           weekPrevBtn.textContent = '← Previous week';
           weekNextBtn.textContent = 'Next week →';
           weekTotalLabel.textContent = 'Week total';
-          weekHint.textContent = 'Totals are grouped Monday through Sunday by cleaning/service date.';
+          weekHint.textContent = 'Billing week runs Tuesday through Monday (invoiced Monday evening), by cleaning/service date.';
         }
       }
 
@@ -3448,7 +3454,7 @@
         if (dashMode === 'week') {
           return new Date(safe.getFullYear(), safe.getMonth(), 1);
         }
-        return startOfWeekMonday(safe);
+        return startOfBillingWeek(safe);
       }
 
       function jumpDashToToday() {
