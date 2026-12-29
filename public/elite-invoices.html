@@ -3312,10 +3312,6 @@
           const blob = await res.blob();
           downloadInvoiceBlob(blob, invoiceNumber);
 
-          const nextSeq = res.headers.get('X-Next-Sequence');
-          if (nextSeq != null) {
-            row.querySelector('[data-field="nextSequence"]').value = nextSeq;
-          }
           await loadClients();
           setStatus(`Saved and downloaded ${invoiceNumber}.pdf`);
         } catch (err) {
@@ -3350,10 +3346,6 @@
           const blob = await res.blob();
           const method = await openInvoiceEmailClient(payload.email, invoiceNumber, blob);
 
-          const nextSeq = res.headers.get('X-Next-Sequence');
-          if (nextSeq != null) {
-            row.querySelector('[data-field="nextSequence"]').value = nextSeq;
-          }
           await loadClients();
 
           if (method === 'share') {
