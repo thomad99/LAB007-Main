@@ -986,11 +986,6 @@
     return dateParts(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
-  function passportCode(person) {
-    const name = String(person.name || '').toUpperCase().replace(/[^A-Z]+/g, '<');
-    return `P<ELITE<<${name}`.padEnd(44, '<').slice(0, 44);
-  }
-
   function renderStaffDashboard(list) {
     const today = todayISO();
     const weekStart = sundayOf(today);
@@ -1038,7 +1033,6 @@
         <span class="outstanding">Outstanding<strong>${person.outstanding || 0}</strong></span>
       </div>
       <p class="hint pp-alerts">Email alerts ${person.emailAlerts ? 'on' : 'off'}</p>
-      <div class="pp-mrz" aria-hidden="true">${esc(passportCode(person))}</div>
       <div class="row-actions">
         <button type="button" class="btn primary" data-action="edit-staff" data-id="${esc(person.id)}">Edit</button>
         <button type="button" class="btn ghost" data-action="copy-link" data-id="${esc(person.id)}" data-url="${esc(url)}">Copy link</button>
