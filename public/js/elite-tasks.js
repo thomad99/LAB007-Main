@@ -36,13 +36,12 @@
     recurrencePicked: false,
     report: null,
     reportLoading: false,
-    reportWeek: sundayOf(todayISO()),
+    reportWeek: tuesdayOf(todayISO()),
     propertyPeriod: { kind: 'all', key: '' },
-    propertySort: { key: 'done', dir: 'desc' },
+    propertySort: { key: 'total', dir: 'desc' },
     reportPropertyQuery: '',
-    staffPeriod: { kind: 'week', key: sundayOf(todayISO()) },
-    drill: null,
-    invoiceMonday: invoiceMonday(todayISO())
+    staffPeriod: { kind: 'week', key: tuesdayOf(todayISO()) },
+    drill: null
   };
 
   const gate = document.getElementById('gate');
@@ -97,13 +96,8 @@
     return date.toISOString().slice(0, 10);
   }
 
-  function invoiceMonday(iso) {
-    const [year, month, day] = String(iso).split('-').map(Number);
-    const date = new Date(Date.UTC(year, month - 1, day));
-    const weekday = date.getUTCDay();
-    const add = weekday === 1 ? 0 : (8 - weekday) % 7;
-    date.setUTCDate(date.getUTCDate() + add);
-    return date.toISOString().slice(0, 10);
+  function tuesdayOf(iso) {
+    return addDays(iso, -((weekdayIndex(iso) + 5) % 7));
   }
 
   function weekdayIndex(iso) {
@@ -1664,109 +1658,6 @@
     return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][weekdayIndex(iso)];
   }
 
-  function invoiceBounds() {
-    const current = invoiceMonday(todayISO());
-    const mondays = ((state.report && state.report.invoices) || []).map((period) => period.monday).sort();
-    const earliest = mondays.length ? mondays[0] : current;
-    return { min: earliest < current ? earliest : current, max: current };
-  }
-
-  function selectedInvoice() {
-    const monday = state.invoiceMonday || invoiceMonday(todayISO());
-    const found = ((state.report && state.report.invoices) || []).find((period) => period.monday === monday);
-    return found || { monday, start: addDays(monday, -6), end: monday, toBillCustomers: 0, toBillCleans: 0, customers: [] };
-  }
-
-  function invoiceRangeLabel(period) {
-    const year = String(period.end).slice(0, 4);
-    return `${weekdayName(period.start)}, ${prettyDate(period.start)} – ${weekdayName(period.end)}, ${prettyDate(period.end)}, ${year}`;
-  }
-
-  function invoiceCleanRow(job) {
-    const invoiced = job.payment === 'invoiced' || job.payment === 'paid';
-    const paid = job.payment === 'paid';
-    return `<tr>
-      <td>${esc(prettyDate(job.date))}</td>
-      <td>${esc(formatTime(job.startTime))}</td>
-      <td>${esc(job.staffName || 'Unassigned')}</td>
-      <td>${billingTags(invoiced, paid, `data-id="${esc(job.id)}" data-action="payment"`)}</td>
-    </tr>`;
-  }
-
-  function billingTags(invoiced, paid, attrs) {
-    const invoicePayment = invoiced && !paid ? 'none' : 'invoiced';
-    const paidPayment = paid ? (String(attrs).includes('tag-customer') ? 'unpay' : 'invoiced') : 'paid';
-    return `<div class="visit-bill">
-      ${tickBox('Invoiced', invoiced, `${attrs} data-payment="${invoicePayment}"${paid ? ' disabled' : ''}`)}
-      ${tickBox('Paid', paid, `${attrs} data-payment="${paidPayment}"`)}
-    </div>`;
-  }
-
-  function customerBilling(customer) {
-    const cleans = customer.cleans || [];
-    const invoiced = cleans.length > 0 && cleans.every((job) => job.payment === 'invoiced' || job.payment === 'paid');
-    const paid = cleans.length > 0 && cleans.every((job) => job.payment === 'paid');
-    return billingTags(invoiced, paid, `data-action="tag-customer" data-property="${esc(customer.propertyId || customer.propertyName)}"`);
-  }
-
-  function customerStatus(customer) {
-    const cleans = customer.cleans || [];
-    const paid = cleans.filter((job) => job.payment === 'paid').length;
-    const open = cleans.filter((job) => !job.payment).length;
-    if (cleans.length && paid === cleans.length) return 'Paid';
-    if (!open) return 'Invoiced';
-    return `${open} clean${open === 1 ? '' : 's'} to tag`;
-  }
-
-  function invoiceCustomerCard(customer) {
-    const address = String(customer.address || '').split('\n').map((line) => line.trim()).filter(Boolean)[0] || '';
-    return `<article class="invoice-card">
-      <header>
-        <div>
-          <h3>${esc(customer.propertyName || 'Property')}</h3>
-          ${address ? `<p class="hint">${esc(address)}</p>` : ''}
-          <p class="hint">${esc(customerStatus(customer))}</p>
-        </div>
-        ${customerBilling(customer)}
-      </header>
-      <table class="report-table"><thead><tr><th>Date</th><th>Time</th><th>Cleaner</th><th>Billing</th></tr></thead><tbody>
-        ${customer.cleans.map(invoiceCleanRow).join('')}
-      </tbody></table>
-    </article>`;
-  }
-
-  function renderInvoiceReport() {
-    const bounds = invoiceBounds();
-    const period = selectedInvoice();
-    const customers = period.customers || [];
-    const toBill = customers.filter((customer) => customer.toBill > 0);
-    const invoiced = customers.filter((customer) => !customer.toBill && customer.paid < (customer.cleans || []).length);
-    const paid = customers.filter((customer) => (customer.cleans || []).length && customer.paid === customer.cleans.length);
-    const who = toBill.length
-      ? `<ul class="invoice-who">${toBill.map((customer) => `<li><div><strong>${esc(customer.propertyName)}</strong><span>${esc(customerStatus(customer))}</span></div>${customerBilling(customer)}</li>`).join('')}</ul>`
-      : '<p class="hint">No one left to bill for this period.</p>';
-    const section = (title, list) => (list.length ? `<h2>${title}</h2>${list.map(invoiceCustomerCard).join('')}` : '');
-    return `<section class="invoice-report">
-      <h2>Invoice report</h2>
-      <div class="week-nav">
-        <button type="button" class="btn ghost week-arrow" data-action="invoice-prev" aria-label="Previous invoice period" ${period.monday <= bounds.min ? 'disabled' : ''}>‹</button>
-        <strong>${esc(invoiceRangeLabel(period))}</strong>
-        <button type="button" class="btn ghost week-arrow" data-action="invoice-next" aria-label="Next invoice period" ${period.monday >= bounds.max ? 'disabled' : ''}>›</button>
-      </div>
-      <p class="hint">Tag a customer Invoiced or Paid. Paid also closes Invoiced, for people who pay without an invoice.</p>
-      <div class="report-grid">
-        <div class="report-kpi"><span>To bill</span><strong>${toBill.length}</strong></div>
-        <div class="report-kpi"><span>Invoiced</span><strong>${invoiced.length}</strong></div>
-        <div class="report-kpi"><span>Paid</span><strong>${paid.length}</strong></div>
-      </div>
-      <h2>Who to bill</h2>
-      ${who}
-      ${section('Still to tag', toBill)}
-      ${section('Invoiced', invoiced)}
-      ${section('Paid', paid)}
-    </section>`;
-  }
-
   function weekLabel(start, end) {
     const startYear = String(start).slice(0, 4);
     const endYear = String(end).slice(0, 4);
@@ -1825,7 +1716,7 @@
   function propertyCountSummary(rows) {
     const done = rows.reduce((sum, row) => sum + row.done, 0);
     const total = rows.reduce((sum, row) => sum + row.total, 0);
-    return `<strong>${esc(selectedPropertyPeriod().label)}:</strong> ${done} of ${total} clean${total === 1 ? '' : 's'} completed.`;
+    return `<strong>${esc(selectedPropertyPeriod().label)}:</strong> ${total} booked clean${total === 1 ? '' : 's'}, ${done} completed.`;
   }
 
   function refreshPropertyCounts() {
@@ -1838,7 +1729,7 @@
 
   function renderPropertyCounts() {
     const today = todayISO();
-    const thisWeek = sundayOf(today);
+    const thisWeek = tuesdayOf(today);
     const thisMonth = today.slice(0, 7);
     const picked = state.propertyPeriod;
     const chips = [
@@ -1880,11 +1771,10 @@
   }
 
   function cleanSum(from, to) {
-    const sum = { total: 0, completed: 0, cleaners: {} };
+    const sum = { total: 0, cleaners: {} };
     ((state.report && state.report.daily) || []).forEach((day) => {
       if (day.date < from || day.date > to) return;
       sum.total += day.total;
-      sum.completed += day.completed;
       Object.entries(day.cleaners || {}).forEach(([id, count]) => {
         sum.cleaners[id] = (sum.cleaners[id] || 0) + count;
       });
@@ -1913,7 +1803,7 @@
     const first = daily.length && daily[0].date < today ? daily[0].date : today;
     const last = daily.length && daily[daily.length - 1].date > today ? daily[daily.length - 1].date : today;
     return kind === 'week'
-      ? { min: sundayOf(first), max: sundayOf(last) }
+      ? { min: tuesdayOf(first), max: tuesdayOf(last) }
       : { min: first.slice(0, 7), max: last.slice(0, 7) };
   }
 
@@ -1959,10 +1849,8 @@
       const x = side + slot * i + (slot - barWidth) / 2;
       const mid = (x + barWidth / 2).toFixed(1);
       const tall = (bar.total / max) * plot;
-      const done = (bar.completed / max) * plot;
-      return `<g class="${bar.now ? 'now' : ''}"><title>${esc(bar.title)}: ${bar.total} clean${bar.total === 1 ? '' : 's'}, ${bar.completed} completed</title>
+      return `<g class="${bar.now ? 'now' : ''}"><title>${esc(bar.title)}: ${bar.total} booked clean${bar.total === 1 ? '' : 's'}</title>
         <rect class="bar-booked" x="${x.toFixed(1)}" y="${(top + plot - tall).toFixed(1)}" width="${barWidth.toFixed(1)}" height="${tall.toFixed(1)}" rx="3"></rect>
-        <rect class="bar-done" x="${x.toFixed(1)}" y="${(top + plot - done).toFixed(1)}" width="${barWidth.toFixed(1)}" height="${done.toFixed(1)}" rx="3"></rect>
         ${showValues && bar.total ? `<text class="bar-value" x="${mid}" y="${(top + plot - tall - 5).toFixed(1)}" text-anchor="middle">${bar.total}</text>` : ''}
         ${i % every === 0 ? `<text class="bar-label" x="${mid}" y="${height - 8}" text-anchor="middle">${esc(bar.label)}</text>` : ''}
       </g>`;
@@ -1971,7 +1859,7 @@
       <svg class="chart" width="100%" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(caption)}">
         <line class="chart-base" x1="0" x2="${width}" y1="${top + plot + 0.5}" y2="${top + plot + 0.5}"></line>${marks}
       </svg>
-      <figcaption class="chart-legend"><span><i class="done"></i>Completed</span><span><i class="booked"></i>Scheduled</span><span><i class="now"></i>Current</span></figcaption>
+      <figcaption class="chart-legend"><span><i class="booked"></i>Booked cleans</span><span><i class="now"></i>Current</span></figcaption>
     </figure>`;
   }
 
@@ -2008,11 +1896,9 @@
         <strong>${esc(label)}</strong>
         <button type="button" class="btn ghost week-arrow" data-action="drill-step" data-step="1" aria-label="Next ${unit}" ${drill.key >= bounds.max ? 'disabled' : ''}>›</button>
       </div>
-      <p class="hint">The arrows move one ${unit} at a time. ${week ? 'Weeks run Sunday through Saturday. ' : ''}Every booked clean counts once, scheduled or completed. Personal time is not counted.</p>
+      <p class="hint">The arrows move one ${unit} at a time. ${week ? 'Weeks run Tuesday through Monday, the same as the Invoices tab. ' : 'Months are calendar months. '}Every booked clean counts once, whether it is scheduled or completed. Deleted cleans and personal time do not count.</p>
       <div class="drill-kpis">
-        <div class="report-kpi"><span>Total cleans</span><strong>${sum.total}</strong></div>
-        <div class="report-kpi"><span>Completed</span><strong>${sum.completed}</strong></div>
-        <div class="report-kpi"><span>Not completed yet</span><strong>${sum.total - sum.completed}</strong></div>
+        <div class="report-kpi"><span>Booked cleans</span><strong>${sum.total}</strong></div>
         ${average}
       </div>
       <h3>${caption}</h3>
@@ -2026,13 +1912,13 @@
   function renderCleanStats() {
     const report = state.report || {};
     const today = todayISO();
-    const thisWeek = sundayOf(today);
+    const thisWeek = tuesdayOf(today);
     const thisMonth = today.slice(0, 7);
     const tile = (label, kind, key) => {
       const range = periodRange(kind, key);
       const sum = cleanSum(range.from, range.to);
       return `<button type="button" class="report-kpi tile-link" data-action="open-drill" data-kind="${kind}" data-key="${esc(key)}">
-        <span>${label}</span><strong>${sum.total}</strong><small>${esc(range.label)}</small><small>${sum.completed} completed</small>
+        <span>${label}</span><strong>${sum.total}</strong><small>${esc(range.label)}</small><small>Booked cleans</small>
         <em>${kind === 'week' ? 'Weekly' : 'Monthly'} report ›</em>
       </button>`;
     };
@@ -2050,7 +1936,7 @@
       </button>`).join('');
     return `<section class="clean-stats">
       <h2>Clean counts</h2>
-      <p class="hint">Every booked clean on the calendar counts once, scheduled or completed. Weeks run Sunday through Saturday. Deleted cleans and personal time do not count. Tap a tile for its report.</p>
+      <p class="hint">Every booked clean on the calendar counts once, whether it is scheduled or completed. Weeks run Tuesday through Monday, the same as the Invoices tab. Months are calendar months. Deleted cleans and personal time do not count. Tap a tile for its report.</p>
       <div class="count-grid">
         ${tile('This week', 'week', thisWeek)}
         ${tile('Past week', 'week', addDays(thisWeek, -7))}
@@ -2067,7 +1953,7 @@
 
   function reportBounds() {
     const weeks = (state.report && state.report.weeks) || [];
-    const today = sundayOf(todayISO());
+    const today = tuesdayOf(todayISO());
     if (!weeks.length) return { min: today, max: today };
     const starts = weeks.map((week) => week.start).sort();
     const latest = starts[starts.length - 1];
@@ -2075,7 +1961,7 @@
   }
 
   function selectedReportWeek() {
-    const start = state.reportWeek || sundayOf(todayISO());
+    const start = state.reportWeek || tuesdayOf(todayISO());
     const end = addDays(start, 6);
     const found = ((state.report && state.report.weeks) || []).find((week) => week.start === start);
     return found || { start, end, total: 0, paid: 0, outstandingCount: 0, cleaners: [], outstanding: [] };
@@ -2086,10 +1972,6 @@
     const bounds = reportBounds();
     if (state.reportWeek < bounds.min) state.reportWeek = bounds.min;
     if (state.reportWeek > bounds.max) state.reportWeek = bounds.max;
-    const invoice = invoiceBounds();
-    if (!state.invoiceMonday) state.invoiceMonday = invoice.max;
-    if (state.invoiceMonday < invoice.min) state.invoiceMonday = invoice.min;
-    if (state.invoiceMonday > invoice.max) state.invoiceMonday = invoice.max;
     renderReports();
   }
 
@@ -2166,13 +2048,13 @@
     view.innerHTML = `<div class="report-export">
       <button type="button" class="btn ghost" data-action="export-properties">Export properties CSV</button>
       <button type="button" class="btn ghost" data-action="export-calendar">Export calendar CSV</button>
-    </div>${renderCleanStats()}${renderInvoiceReport()}<div class="report">
+    </div>${renderCleanStats()}<div class="report">
       <div class="week-nav">
         <button type="button" class="btn ghost week-arrow" data-action="report-prev" aria-label="Previous report week" ${week.start <= bounds.min ? 'disabled' : ''}>‹</button>
         <strong>${esc(weekLabel(week.start, week.end))}</strong>
         <button type="button" class="btn ghost week-arrow" data-action="report-next" aria-label="Next report week" ${week.start >= bounds.max ? 'disabled' : ''}>›</button>
       </div>
-      <p class="hint">Sunday through Saturday. A clean with more than one cleaner counts for each person.</p>
+      <p class="hint">Tuesday through Monday. A clean with more than one cleaner counts for each person.</p>
       <div class="report-grid">
         <div class="report-kpi"><span>Total cleans</span><strong>${week.total}</strong></div>
         <div class="report-kpi"><span>Outstanding payments</span><strong>${week.outstandingCount}</strong></div>
@@ -2758,39 +2640,6 @@
     if (action === 'close-photo') {
       const lightbox = document.getElementById('photoLightbox');
       if (lightbox) lightbox.hidden = true;
-      return;
-    }
-    if (action === 'invoice-prev' || action === 'invoice-next') {
-      const bounds = invoiceBounds();
-      const next = addDays(state.invoiceMonday || invoiceMonday(todayISO()), action === 'invoice-next' ? 7 : -7);
-      if (next < bounds.min || next > bounds.max) return;
-      state.invoiceMonday = next;
-      renderReports();
-      return;
-    }
-    if (action === 'tag-customer') {
-      const period = selectedInvoice();
-      const key = target.dataset.property;
-      const customer = (period.customers || []).find((item) => (item.propertyId || item.propertyName) === key);
-      const requested = target.dataset.payment;
-      const payment = requested === 'unpay' ? 'invoiced' : requested;
-      const ids = !customer ? [] : customer.cleans.filter((job) => {
-        if (requested === 'paid') return job.payment !== 'paid';
-        if (requested === 'invoiced') return !job.payment;
-        if (requested === 'unpay') return job.payment === 'paid';
-        return job.payment === 'invoiced';
-      }).map((job) => job.id);
-      if (!ids.length) return;
-      guard(async () => {
-        for (const id of ids) {
-          await api(`/api/elite-tasks/jobs/${encodeURIComponent(id)}/payment`, {
-            method: 'POST',
-            body: JSON.stringify({ payment })
-          });
-        }
-        await loadWeek({ keepScroll: true });
-        await loadReport();
-      });
       return;
     }
     if (action === 'report-prev' || action === 'report-next') {
