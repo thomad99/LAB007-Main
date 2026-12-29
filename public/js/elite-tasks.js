@@ -2161,7 +2161,6 @@
         <strong>${esc(label)}</strong>
         <button type="button" class="btn ghost week-arrow" data-action="drill-step" data-step="1" aria-label="Next ${unit}" ${drill.key >= bounds.max ? 'disabled' : ''}>›</button>
       </div>
-      <p class="hint">The arrows move one ${unit} at a time. ${week ? 'Weeks run Tuesday through Monday, the same as the Invoices tab. ' : 'Months are calendar months. '}Every booked clean counts once, whether it is scheduled or completed. Deleted cleans and personal time do not count.</p>
       <div class="drill-kpis">
         <div class="report-kpi"><span>Booked cleans</span><strong>${sum.total}</strong></div>
         ${average}
@@ -2169,7 +2168,6 @@
       <h3>${caption}</h3>
       ${barChart(drillBars(drill, keys), `${caption}, ${label}`)}
       <h3>Cleans per staff member</h3>
-      <p class="hint">A clean with two cleaners counts once for each of them.</p>
       ${staffList(sum)}
     </section>`;
   }
@@ -2201,7 +2199,6 @@
       </button>`).join('');
     return `<section class="clean-stats">
       <h2>Clean counts</h2>
-      <p class="hint">Every booked clean on the calendar counts once, whether it is scheduled or completed. Weeks run Tuesday through Monday, the same as the Invoices tab. Months are calendar months. Deleted cleans and personal time do not count. Tap a tile for its report.</p>
       <div class="count-grid">
         ${tile('This week', 'week', thisWeek)}
         ${tile('Past week', 'week', addDays(thisWeek, -7))}
@@ -2211,7 +2208,6 @@
       </div>
       <h3>Cleans per staff member · ${esc(pickedName)} <span class="hint">(${esc(staffRange.label)})</span></h3>
       <div class="filters" role="group" aria-label="Staff period">${staffChoices.map(([kind, key, text]) => `<button type="button" class="chip${kind === picked.kind && key === picked.key ? ' on' : ''}" data-action="staff-period" data-kind="${kind}" data-key="${esc(key)}">${text}</button>`).join('')}</div>
-      <p class="hint">A clean with two cleaners counts once for each of them.</p>
       <div class="staff-tiles">${staffTiles || '<p class="hint">No staff yet.</p>'}</div>
     </section>${renderPropertyCounts()}`;
   }
@@ -2347,14 +2343,12 @@
     }
     const queue = state.invoices;
     const items = queue.items || [];
-    const year = String(queue.weekEnd || queue.end).slice(0, 4);
     const weeks = invoiceWeeks(items, queue.start);
     const body = items.length
       ? `<div class="inv-cols" aria-hidden="true"><span>Date</span><span>Property</span><span>Cleaner</span><span>Payment</span><span>Invoice</span></div>${weeks.map(invoiceWeekSection).join('')}`
       : '<p class="hint">No cleans to invoice. Turn on Invoice for a property on the Properties tab.</p>';
     view.innerHTML = `<div class="report invoice-queue">
       <h2>Invoices to send</h2>
-      <p class="hint">Completed cleans at properties with Invoice on, grouped by invoice week (Tuesday to Monday, invoiced Monday evening). This week: ${esc(weekdayName(queue.start))}, ${esc(prettyDate(queue.start))} – ${esc(weekdayName(queue.weekEnd))}, ${esc(prettyDate(queue.weekEnd))}, ${esc(year)}. Cleans from the previous four weeks that were never invoiced are flagged Overdue.</p>
       <div class="report-grid invoice-kpis">
         <div class="report-kpi"><span>To send this week</span><strong>${Number(queue.toSend) || 0}</strong></div>
         <div class="report-kpi"><span>Invoiced this week</span><strong>${Number(queue.invoicedThisWeek) || 0}</strong></div>
