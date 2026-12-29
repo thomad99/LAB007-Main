@@ -504,12 +504,12 @@ async function testOwners() {
     assert.strictEqual(futureStaffJob.assigned, true);
     assert.strictEqual(futureStaffJob.bookedByYou, false);
 
-    const ownerBook = (body, h = lindaH) => call('POST', '/api/elite-tasks/owner/jobs', { startTime: '11:00', durationMinutes: 120, ...body }, h);
+    const ownerBook = (body, h = lindaH) => call('POST', '/api/elite-tasks/owner/jobs', { startTime: '11:00', ...body }, h);
     assert.strictEqual((await ownerBook({ propertyId: theirs.id, date: addDays(today, 4) })).status, 404);
     assert.strictEqual((await ownerBook({ propertyId: nobody.id, date: addDays(today, 4) })).status, 404);
     assert.strictEqual((await ownerBook({ propertyId: personal.id, date: addDays(today, 4) })).status, 404);
     assert.strictEqual((await ownerBook({ propertyId: mine.id, date: addDays(today, -1) })).status, 400);
-    assert.strictEqual((await ownerBook({ propertyId: mine.id, date: addDays(today, 4), durationMinutes: 600 })).status, 400);
+    assert.strictEqual((await ownerBook({ propertyId: mine.id, date: addDays(today, 4), startTime: '' })).status, 400);
     assert.strictEqual((await ownerBook({ propertyId: mine.id, date: addDays(today, 4) }, { 'Content-Type': 'application/json' })).status, 401);
     assert.strictEqual((await ownerBook({ propertyId: mine.id, date: addDays(today, 4) }, headers)).status, 401);
     const booked = await ownerBook({ propertyId: alsoMine.id, date: addDays(today, 4), staffIds: [sarah.id], recurrence: 'weekly' });
@@ -523,6 +523,8 @@ async function testOwners() {
     assert.deepStrictEqual(ownerJob.staffIds, []);
     assert.strictEqual(ownerJob.status, 'scheduled');
     assert.strictEqual(ownerJob.bookedByOwner, 'Linda Carter');
+    assert.strictEqual(ownerJob.lengthPending, true);
+    assert.strictEqual(ownerJob.durationMinutes, 120);
     assert.strictEqual(week.properties.find((item) => item.id === alsoMine.id).bookedTotal, 1);
     const sarahMe = await (await fetch(`${base}/api/elite-tasks/me?${range}`, { headers: { 'x-elite-tasks-token': sarah.token } })).json();
     assert.ok(!sarahMe.jobs.some((job) => job.id === ownerJob.id));
@@ -540,6 +542,13 @@ async function testOwners() {
     assert.strictEqual(assigned.status, 200);
     portal = await (await ownerLoad()).json();
     assert.strictEqual(portal.jobs.find((job) => job.id === ownerJob.id).assigned, true);
+    assert.strictEqual(portal.jobs.find((job) => job.id === ownerJob.id).lengthPending, true);
+    assert.strictEqual((await load()).jobs.find((job) => job.id === ownerJob.id).lengthPending, true);
+    assert.strictEqual((await call('PATCH', `/api/elite-tasks/jobs/${ownerJob.id}`, { durationMinutes: 180, allowClash: true })).status, 200);
+    const lengthSet = (await load()).jobs.find((job) => job.id === ownerJob.id);
+    assert.strictEqual(lengthSet.lengthPending, false);
+    assert.strictEqual(lengthSet.durationMinutes, 180);
+    assert.strictEqual((await (await ownerLoad()).json()).jobs.find((job) => job.id === ownerJob.id).lengthPending, false);
     assert.ok(!JSON.stringify(portal).includes('Sarah'));
 
     const theirJob = robertPortal.jobs[0];

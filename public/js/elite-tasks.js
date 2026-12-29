@@ -493,6 +493,10 @@
     bottomNav.hidden = false;
   }
 
+  function jobWhen(job) {
+    return job.lengthPending ? `${formatTime(job.startTime)} · Length to be set` : formatRange(job.startTime, job.durationMinutes);
+  }
+
   function placeLabel(job) {
     return job.propertyName || 'Property';
   }
@@ -784,7 +788,7 @@
     const place = placeLabel(job);
     if (!jobStaffIds(job).length && job.status !== 'completed') {
       const label = `${place}, cleaner N/A`;
-      return `<button type="button" class="gcal-event unassigned" data-action="open-job" data-id="${esc(job.id)}" data-time="${esc(job.startTime)}" title="${esc(label)}" aria-label="${esc(label)}">
+      return `<button type="button" class="gcal-event unassigned${job.lengthPending ? ' length-pending' : ''}" data-action="open-job" data-id="${esc(job.id)}" data-time="${esc(job.startTime)}" title="${esc(label)}" aria-label="${esc(label)}">
       <span>${esc(place)}</span>
       <span>N/A</span>
     </button>`;
@@ -792,7 +796,7 @@
     const tone = job.status === 'acknowledged' || job.status === 'completed' ? job.status : 'scheduled';
     const who = cleanerFirstNames(job);
     const label = who ? `${place}, ${who}` : place;
-    return `<button type="button" class="gcal-event ${tone}" data-action="open-job" data-id="${esc(job.id)}" data-time="${esc(job.startTime)}" title="${esc(label)}" aria-label="${esc(label)}">
+    return `<button type="button" class="gcal-event ${tone}${job.lengthPending && MODE === 'manager' ? ' length-pending' : ''}" data-action="open-job" data-id="${esc(job.id)}" data-time="${esc(job.startTime)}" title="${esc(label)}" aria-label="${esc(label)}">
       <span>${esc(place)}</span>
       ${who ? `<span>${esc(who)}</span>` : ''}
     </button>`;
@@ -1173,10 +1177,7 @@
       <label>Start time</label>
       <input type="hidden" name="startTime" value="10:00">
       ${choiceButtons('startTime', TIMES.map((time) => [time, formatTime(time)]), '10:00')}
-      <label>Length</label>
-      <input type="hidden" name="durationMinutes" value="120">
-      ${choiceButtons('durationMinutes', HOUR_CHOICES, '120')}
-      <p class="hint">Elite Cleaning assigns a cleaner after you book.</p>
+      <p class="hint">Elite Cleaning sets how long the clean takes and assigns a cleaner after you book.</p>
       <button class="btn primary block" type="submit" style="margin-top:14px">Book clean</button>
     </form>`);
   }
@@ -1185,7 +1186,7 @@
     const job = ((state.data && state.data.jobs) || []).find((item) => item.id === id);
     if (!job) return;
     const place = placeLabel(job);
-    const when = `${visitDate(job.date)}, ${formatRange(job.startTime, job.durationMinutes)}`;
+    const when = `${visitDate(job.date)}, ${jobWhen(job)}`;
     openSheet(`<div class="visit" data-visit="${esc(job.id)}">
       <div class="visit-top">
         <div>
@@ -1197,7 +1198,7 @@
         </div>
       </div>
       <div class="visit-when">
-        <p class="visit-time">${visitIcon('clock')}<span>${esc(formatRange(job.startTime, job.durationMinutes))}</span></p>
+        <p class="visit-time">${visitIcon('clock')}<span>${esc(jobWhen(job))}</span></p>
         <span class="pill ${job.assigned || job.status === 'completed' ? esc(job.status) : 'unassigned'}">${esc(ownerStatus(job))}</span>
       </div>
       ${job.address && job.address.toLowerCase() !== place.toLowerCase() ? `<div class="visit-row">${visitIcon('pin')}<div class="grow"><span class="tile-label">Address</span><strong class="pre">${esc(job.address)}</strong></div></div>` : ''}
@@ -1398,7 +1399,7 @@
     const own = personalProperty();
     const endTime = personal ? clockAfter(job.startTime || '10:00', job.durationMinutes) : clockAfter(job.startTime || '10:00', 60);
     const chosen = jobStaffIds(job);
-    const minutes = Math.max(0, Number(job.durationMinutes) || 120);
+    const minutes = job.lengthPending ? 0 : Math.max(0, Number(job.durationMinutes) || 120);
     const hoursPart = Math.min(8, Math.floor(minutes / 60));
     const minutePart = hoursPart >= 8 ? 0 : minutes % 60;
     const matchedHour = minutePart === 0 && hoursPart >= 1 && hoursPart <= 7 ? String(hoursPart * 60) : '';
@@ -1440,6 +1441,7 @@
           ${choiceButtons('time', TIMES.map((time) => [time, formatTime(time)]), job.startTime || '10:00')}
           <input name="startTime" type="time" required value="${esc(job.startTime || '10:00')}" style="margin-top:8px">`)}
         ${formSection('tone-expected', 'Expected clean time', `
+          ${job.lengthPending ? '<p class="hint owner-booked">Length to be set. The owner booked this without a length.</p>' : ''}
           ${choiceButtons('duration', HOUR_CHOICES, matchedHour)}
           <div class="wheel-pair">${wheelColumn('hours', 8, hoursPart)}${wheelColumn('minutes', 59, minutePart)}</div>`, 'clean', personal)}
         ${formSection('tone-expected', 'End time', `
@@ -1667,7 +1669,7 @@
         </div>
       </div>
       <div class="visit-when">
-        <p class="visit-time">${visitIcon('clock')}<span>${esc(formatRange(job.startTime, job.durationMinutes))}${job.deepClean ? ' · Deep clean' : ''}</span></p>
+        <p class="visit-time">${visitIcon('clock')}<span>${esc(jobWhen(job))}${job.deepClean ? ' · Deep clean' : ''}</span></p>
         <span class="pill ${esc(job.status)}">${esc(statusLabel(job.status))}</span>
       </div>
       ${job.seriesId ? `<p class="hint">${esc(REC[job.recurrence] || 'Repeating')}</p>` : ''}
@@ -1676,6 +1678,7 @@
         <div class="grow"><span class="tile-label">Assigned cleaner</span><strong>${esc(job.staffName || 'Unassigned')}</strong></div>
       </div>
       ${job.bookedByOwner ? `<p class="hint owner-booked">Booked by owner ${esc(job.bookedByOwner)}${jobStaffIds(job).length ? '' : ' · assign a cleaner below'}</p>` : ''}
+      ${job.lengthPending && MODE === 'manager' ? '<p class="hint owner-booked">Length to be set: tap ⋯ then Edit and choose the expected clean time.</p>' : ''}
       <div class="visit-row">
         ${visitIcon('pin')}
         <div class="grow"><span class="tile-label">Property / address</span><strong>${esc(place)}</strong>${showAddress ? `<span class="pre">${esc(address)}</span>` : ''}</div>
@@ -3221,8 +3224,7 @@
           body: JSON.stringify({
             propertyId: form.elements.namedItem('propertyId').value,
             date,
-            startTime: form.elements.namedItem('startTime').value,
-            durationMinutes: Number(form.elements.namedItem('durationMinutes').value)
+            startTime: form.elements.namedItem('startTime').value
           })
         });
         toast('Clean booked. Elite Cleaning will assign a cleaner.');
