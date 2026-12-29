@@ -10,6 +10,7 @@ const {
   mondayOf,
   invoiceMonday,
   invoiceWindowStart,
+  businessToday,
   buildInvoiceQueue,
   occurrenceDates,
   buildProperties,
@@ -1156,6 +1157,10 @@ function testInvoiceQueue() {
   assert.strictEqual(invoiceWindowStart('2026-12-30'), '2026-12-29');
   assert.strictEqual(invoiceWindowStart('2027-01-03'), '2026-12-29');
   assert.strictEqual(invoiceWindowStart('2027-01-04'), '2026-12-29');
+  assert.strictEqual(businessToday(new Date('2026-12-29T01:00:00Z')), '2026-12-28');
+  assert.strictEqual(businessToday(new Date('2026-12-29T04:59:00Z')), '2026-12-28');
+  assert.strictEqual(businessToday(new Date('2026-12-29T05:00:00Z')), '2026-12-29');
+  assert.strictEqual(businessToday(new Date('2026-07-01T03:59:00Z')), '2026-06-30');
   const staff = [{ id: 's1', name: 'Sarah' }, { id: 's2', name: 'Jill' }];
   const customers = [
     { id: 'beach', name: 'Beach road', propertyName: 'Beach road', cleanerPay: '120', invoice: true },
@@ -1182,7 +1187,8 @@ function testInvoiceQueue() {
   assert.strictEqual(queue.weekEnd, '2026-12-28');
   assert.strictEqual(queue.overdueFrom, '2026-11-24');
   assert.deepStrictEqual(queue.items.map((item) => item.id), ['overdue', 'old-done', 'in-early', 'in-paid', 'in-done', 'in-late']);
-  assert.strictEqual(queue.toSend, 3);
+  assert.strictEqual(queue.toSend, 2);
+  assert.strictEqual(queue.invoicedThisWeek, 2);
   assert.strictEqual(queue.overdue, 1);
   const byId = Object.fromEntries(queue.items.map((item) => [item.id, item]));
   assert.strictEqual(byId.overdue.overdue, true);
@@ -1211,7 +1217,16 @@ function testInvoiceQueue() {
   assert.strictEqual(nextDay.future.overdue, false);
   assert.strictEqual(nextDay.future.week, '2026-12-29');
   assert.strictEqual(tuesday.overdue, 3);
-  assert.strictEqual(tuesday.toSend, 4);
+  assert.strictEqual(tuesday.toSend, 1);
+  assert.strictEqual(tuesday.invoicedThisWeek, 0);
+  const mondays = buildInvoiceQueue([job('mon-prev', 'beach', '2026-12-21'), job('mon-today', 'beach', '2026-12-28'), job('tue-first', 'beach', '2026-12-22')], staff, customers, '2026-12-28');
+  const mondayById = Object.fromEntries(mondays.items.map((item) => [item.id, item]));
+  assert.strictEqual(mondayById['mon-today'].week, '2026-12-22');
+  assert.strictEqual(mondayById['mon-today'].overdue, false);
+  assert.strictEqual(mondayById['tue-first'].week, '2026-12-22');
+  assert.strictEqual(mondayById['mon-prev'].week, '2026-12-15');
+  assert.strictEqual(mondayById['mon-prev'].overdue, true);
+  assert.strictEqual(mondays.toSend, 2);
 }
 
 async function testPaymentReport() {

@@ -2261,9 +2261,9 @@
       <h2>Invoices to send</h2>
       <p class="hint">Completed cleans at properties with Invoice on, grouped by invoice week (Tuesday to Monday, invoiced Monday evening). This week: ${esc(weekdayName(queue.start))}, ${esc(prettyDate(queue.start))} – ${esc(weekdayName(queue.weekEnd))}, ${esc(prettyDate(queue.weekEnd))}, ${esc(year)}. Cleans from the previous four weeks that were never invoiced are flagged Overdue.</p>
       <div class="report-grid invoice-kpis">
-        <div class="report-kpi"><span>To send</span><strong>${Number(queue.toSend) || 0}</strong></div>
-        <div class="report-kpi"><span>Overdue</span><strong>${Number(queue.overdue) || 0}</strong></div>
-        <div class="report-kpi"><span>Invoiced this week</span><strong>${items.filter((item) => item.invoiced && item.week === queue.start).length}</strong></div>
+        <div class="report-kpi"><span>To send this week</span><strong>${Number(queue.toSend) || 0}</strong></div>
+        <div class="report-kpi"><span>Invoiced this week</span><strong>${Number(queue.invoicedThisWeek) || 0}</strong></div>
+        <div class="report-kpi"><span>Overdue, earlier weeks</span><strong>${Number(queue.overdue) || 0}</strong></div>
       </div>
       ${body}
     </div>`;
