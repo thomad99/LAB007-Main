@@ -84,7 +84,7 @@
     .gcal-event.scheduled { background: #fecaca; color: #7f1d1d; }
     .gcal-event.acknowledged { background: #bbf7d0; color: #14532d; }
     .gcal-event.completed { background: #166534; color: #f0fdf4; }
-    .gcal-event.personal { background: repeating-linear-gradient(135deg, #f5f5f4 0 6px, #e7e5e4 6px 12px); color: #44403c; box-shadow: inset 3px 0 0 #a8a29e; font-style: italic; }
+    .gcal-event.personal { background: #dbeafe; color: #1e3a8a; box-shadow: inset 3px 0 0 #3b82f6; font-style: italic; }
     .gcal-event span { display: block; flex: 0 0 16px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .gcal-event span + span { font-weight: 650; }
     .gcal-event.personal span.wrap2 { flex: 0 1 auto; max-height: 32px; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
@@ -108,7 +108,8 @@
     .pill.scheduled { background: #fecaca; color: #7f1d1d; }
     .pill.acknowledged { background: #bbf7d0; color: #14532d; }
     .pill.completed { background: #166534; color: #f0fdf4; }
-    .pill.personal { background: #e7e5e4; color: #44403c; }
+    .pill.personal { background: #dbeafe; color: #1e3a8a; }
+    .visit.personal .visit-avatar { background: #dbeafe; color: #1e3a8a; }
     .job-actions { display: flex; flex-direction: column; gap: 8px; padding: 0 10px 10px; }
     .door { margin-top: 8px; background: #f5f5f4; border-radius: 12px; padding: 8px 10px; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
     .door strong { font-size: 18px; letter-spacing: .03em; }
@@ -220,9 +221,9 @@
     .pick strong, .pick span { display: block; }
     .pick.on { border-color: var(--green); background: #f0fdf8; }
     .pick.add { text-align: center; font-weight: 800; color: var(--green); border-style: dashed; }
-    .pick.personal-pick { background: repeating-linear-gradient(135deg, #fafaf9 0 8px, #f5f5f4 8px 16px); border-color: #d6d3d1; }
+    .pick.personal-pick { background: #eff6ff; border-color: #bfdbfe; }
     .pick.personal-pick span { color: var(--muted); font-size: 14px; }
-    .prop-card.personal { background: repeating-linear-gradient(135deg, #fff 0 10px, #fafaf9 10px 20px); }
+    .prop-card.personal { background: #eff6ff; border-color: #bfdbfe; }
     .prop-card.personal h3 { display: flex; align-items: center; gap: 8px; }
     .pay-box { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 12px; margin: 12px 0; }
     .pay-mark { margin: 0 0 8px; font-size: 1.35rem; font-weight: 800; }
@@ -505,6 +506,6 @@
     </div>
   </div>
   <div id="toast" class="toast" hidden></div>
-  <script src="/js/elite-tasks.js?v=93"></script>
+  <script src="/js/elite-tasks.js?v=94"></script>
 </body>
 </html>

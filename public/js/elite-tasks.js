@@ -1433,7 +1433,7 @@
         <button type="button" class="btn danger" data-action="delete-job" data-id="${esc(job.id)}" data-scope="one" data-personal="1">Delete personal time</button>
       </div></details>`
       : '';
-    return `<div class="visit" data-visit="${esc(job.id)}">
+    return `<div class="visit personal" data-visit="${esc(job.id)}">
       <div class="visit-top">
         <div>
           <p class="visit-date">${esc(visitDate(job.date))}</p>
