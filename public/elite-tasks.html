@@ -23,7 +23,7 @@
     .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
     body.mode-manager .chrome { position: sticky; top: 0; z-index: 20; background: var(--bg); }
     .refresh { width: 44px; height: 44px; border: 1px solid #d6d3d1; border-radius: 14px; background: #fff; color: var(--green); display: grid; place-items: center; padding: 0; flex: 0 0 auto; font-size: 28px; font-weight: 750; line-height: 1; }
-    body.mode-cleaner .refresh, body.mode-owner .refresh { display: none; }
+    body.mode-cleaner .refresh { display: none; }
     .eyebrow { margin: 0; color: var(--green); font-size: 13px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
     h1 { margin: 2px 0 0; font-size: clamp(1.5rem, 5vw, 2rem); line-height: 1.1; }
     h2 { margin: 0; font-size: 1.25rem; }
@@ -86,6 +86,11 @@
     .gcal-event.completed { background: #166534; color: #f0fdf4; }
     .gcal-event.unassigned { background: #7f1d1d; color: #fff; }
     .gcal-event.length-pending { outline: 2px dashed #f59e0b; outline-offset: -2px; }
+    .gcal-event { position: relative; }
+    .gcal-event .ci-badge { position: absolute; top: 2px; right: 3px; padding: 0 3px; border-radius: 4px; background: #6d28d9; color: #fff; font-size: 9px; font-style: normal; font-weight: 800; line-height: 13px; letter-spacing: .04em; }
+    .gcal-event.checkin { background: #ede9fe; color: #5b21b6; box-shadow: inset 3px 0 0 #7c3aed; }
+    .pill.checkin { background: #ede9fe; color: #5b21b6; }
+    .checkin-row strong { color: #5b21b6; }
     .gcal-event.personal { background: #dbeafe; color: #1e3a8a; box-shadow: inset 3px 0 0 #3b82f6; font-style: italic; }
     .gcal-event span { display: block; flex: 0 0 16px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .gcal-event span + span { font-weight: 650; }
@@ -503,6 +508,6 @@
     </div>
   </div>
   <div id="toast" class="toast" hidden></div>
-  <script src="/js/elite-tasks.js?v=101"></script>
+  <script src="/js/elite-tasks.js?v=102"></script>
 </body>
 </html>

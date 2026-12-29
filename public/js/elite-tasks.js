@@ -15,6 +15,7 @@
   const TIMES = ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'];
   const REPEAT_CHOICES = [['once', 'One Time'], ['weekly', 'Weekly'], ['biweekly', '2 Weeks']];
   const HOUR_CHOICES = [1, 2, 3, 4, 5, 6, 7].map((hours) => [String(hours * 60), `${hours}h`]);
+  const CHECKIN_TIMES = ['10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00', '22:00'];
 
   const openedVisit = linkedVisit();
   const state = {
@@ -429,8 +430,19 @@
     return Array.isArray(list) ? list.filter((person) => person.active) : [];
   }
 
+  function ownerCheckInItems() {
+    const props = new Map(((state.data && state.data.properties) || []).map((item) => [item.id, item]));
+    return ((state.data && state.data.checkIns) || []).map((item) => ({
+      ...item,
+      checkInItem: true,
+      startTime: item.time || '23:59',
+      propertyName: (props.get(item.propertyId) || {}).name || 'Property'
+    }));
+  }
+
   function visibleJobs() {
     const jobs = (state.data && state.data.jobs) || [];
+    if (MODE === 'owner') return jobs.concat(ownerCheckInItems());
     return jobs.filter((job) => {
       if (state.filter === 'needs') return !job.personal && job.status === 'scheduled';
       if (state.filter !== 'all') return jobStaffIds(job).includes(state.filter);
@@ -462,7 +474,8 @@
     const addBtn = document.querySelector('header.top [data-action="add"]');
     if (addBtn) {
       const onProperties = MODE === 'manager' && state.screen === 'properties';
-      addBtn.setAttribute('aria-label', onProperties ? 'Add a property' : 'Add a clean');
+      addBtn.setAttribute('aria-label', onProperties ? 'Add a property' : MODE === 'owner' ? 'Add a check out or check in' : 'Add a clean');
+      addBtn.hidden = MODE === 'owner' && !(state.data && (state.data.properties || []).length);
     }
     view.classList.toggle('fill', state.screen === 'week');
     if (state.screen === 'properties' && MODE === 'manager') renderProperties();
@@ -491,6 +504,20 @@
       ? `<button type="button" class="bottom-backdrop" data-action="close-menu" aria-label="Close menu"></button><div class="bottom-panel">${handle}<div class="bottom-sheet">${main.map(button).join('')}</div></div>`
       : handle;
     bottomNav.hidden = false;
+  }
+
+  const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+  function checkInText(checkIn) {
+    if (!checkIn || !checkIn.date) return '';
+    const day = dateParts(checkIn.date);
+    const date = `${SHORT_DAYS[day.getDay()]} ${day.getDate()} ${MONTHS[day.getMonth()]}`;
+    return checkIn.time ? `${date}, ${formatTime(checkIn.time)}` : date;
+  }
+
+  function checkInRow(job) {
+    if (!job || !job.nextCheckIn) return '';
+    return `<div class="visit-row checkin-row">${visitIcon('key')}<div class="grow"><span class="tile-label">Next check-in</span><strong>${esc(checkInText(job.nextCheckIn))}</strong></div></div>`;
   }
 
   function jobWhen(job) {
@@ -773,10 +800,18 @@
   }
 
   function renderOwnerEvent(job) {
+    if (job.checkInItem) {
+      const label = `Check-in ${placeLabel(job)}, ${checkInText(job)}`;
+      return `<button type="button" class="gcal-event checkin" data-action="open-job" data-id="${esc(job.id)}" data-time="${esc(job.startTime)}" title="${esc(label)}" aria-label="${esc(label)}">
+      <span>Check-in</span>
+      <span>${esc(placeLabel(job))}</span>
+    </button>`;
+    }
     const tone = !job.assigned && job.status !== 'completed' ? 'unassigned' : (job.status === 'acknowledged' || job.status === 'completed' ? job.status : 'scheduled');
     const place = placeLabel(job);
-    const label = `${place}, ${ownerStatus(job)}`;
+    const label = `${place}, ${ownerStatus(job)}${job.nextCheckIn ? `, next check-in ${checkInText(job.nextCheckIn)}` : ''}`;
     return `<button type="button" class="gcal-event ${tone}" data-action="open-job" data-id="${esc(job.id)}" data-time="${esc(job.startTime)}" title="${esc(label)}" aria-label="${esc(label)}">
+      ${job.nextCheckIn ? '<i class="ci-badge" aria-hidden="true">IN</i>' : ''}
       <span>${esc(place)}</span>
       <span>${esc(ownerStatus(job))}</span>
     </button>`;
@@ -787,16 +822,19 @@
     if (MODE === 'owner') return renderOwnerEvent(job);
     const place = placeLabel(job);
     if (!jobStaffIds(job).length && job.status !== 'completed') {
-      const label = `${place}, cleaner N/A`;
+      const label = `${place}, cleaner N/A${job.nextCheckIn ? `, next check-in ${checkInText(job.nextCheckIn)}` : ''}`;
       return `<button type="button" class="gcal-event unassigned${job.lengthPending ? ' length-pending' : ''}" data-action="open-job" data-id="${esc(job.id)}" data-time="${esc(job.startTime)}" title="${esc(label)}" aria-label="${esc(label)}">
+      ${job.nextCheckIn ? '<i class="ci-badge" aria-hidden="true">IN</i>' : ''}
       <span>${esc(place)}</span>
       <span>N/A</span>
     </button>`;
     }
     const tone = job.status === 'acknowledged' || job.status === 'completed' ? job.status : 'scheduled';
     const who = cleanerFirstNames(job);
-    const label = who ? `${place}, ${who}` : place;
+    const badge = job.nextCheckIn ? `<i class="ci-badge" aria-hidden="true">IN</i>` : '';
+    const label = `${who ? `${place}, ${who}` : place}${job.nextCheckIn ? `, next check-in ${checkInText(job.nextCheckIn)}` : ''}`;
     return `<button type="button" class="gcal-event ${tone}${job.lengthPending && MODE === 'manager' ? ' length-pending' : ''}" data-action="open-job" data-id="${esc(job.id)}" data-time="${esc(job.startTime)}" title="${esc(label)}" aria-label="${esc(label)}">
+      ${badge}
       <span>${esc(place)}</span>
       ${who ? `<span>${esc(who)}</span>` : ''}
     </button>`;
@@ -1167,22 +1205,64 @@
     const today = ownerToday();
     const day = date && date >= today ? date : today;
     openSheet(`<form id="ownerJobForm">
-      ${sheetHead('Book a clean')}
+      ${sheetHead('Add to calendar')}
+      <label>Type</label>
+      <input type="hidden" name="kind" value="out">
+      ${choiceButtons('kind', [['out', 'CHECK OUT'], ['in', 'CHECK IN']], 'out')}
       <label>Property
         <select name="propertyId" required>
           ${props.map((item, index) => `<option value="${esc(item.id)}"${index === 0 ? ' selected' : ''}>${esc(item.name)}</option>`).join('')}
         </select>
       </label>
       <label>Date<input name="date" type="date" required min="${esc(today)}" value="${esc(day)}"></label>
-      <label>Start time</label>
-      <input type="hidden" name="startTime" value="10:00">
-      ${choiceButtons('startTime', TIMES.map((time) => [time, formatTime(time)]), '10:00')}
-      <p class="hint">Elite Cleaning sets how long the clean takes and assigns a cleaner after you book.</p>
+      <div data-kind-part="out">
+        <label>Clean start time</label>
+        <input type="hidden" name="startTime" value="10:00">
+        ${choiceButtons('startTime', TIMES.map((time) => [time, formatTime(time)]), '10:00')}
+        <p class="hint">CHECK OUT books the clean after your guests leave. Elite Cleaning sets how long it takes and assigns a cleaner.</p>
+      </div>
+      <div data-kind-part="in" hidden>
+        <label>Check-in time <span class="hint">(optional)</span></label>
+        <input type="hidden" name="checkInTime" value="">
+        ${choiceButtons('checkInTime', [['', 'No time']].concat(CHECKIN_TIMES.map((time) => [time, formatTime(time)])), '')}
+        <p class="hint">CHECK IN tells the cleaner when the next guests arrive. It goes with the latest clean on this property before it.</p>
+      </div>
       <button class="btn primary block" type="submit" style="margin-top:14px">Book clean</button>
     </form>`);
   }
 
+  function openOwnerCheckIn(id) {
+    const item = ((state.data && state.data.checkIns) || []).find((entry) => entry.id === id);
+    if (!item) return;
+    const props = new Map(ownerProperties().map((entry) => [entry.id, entry]));
+    const place = (props.get(item.propertyId) || {}).name || 'Property';
+    const when = checkInText(item);
+    const clean = item.cleanId ? `${visitDate(item.cleanDate)}, ${formatTime(item.cleanStartTime)}` : '';
+    openSheet(`<div class="visit" data-visit="${esc(item.id)}">
+      <div class="visit-top">
+        <div>
+          <p class="visit-date">${esc(visitDate(item.date))}</p>
+          <h2 id="sheetTitle" tabindex="-1">${esc(place)}</h2>
+        </div>
+        <div class="visit-tools">
+          <button type="button" class="visit-close" data-action="close-sheet" aria-label="Close">×</button>
+        </div>
+      </div>
+      <div class="visit-when">
+        <p class="visit-time">${visitIcon('clock')}<span>${esc(when)}</span></p>
+        <span class="pill checkin">Check-in</span>
+      </div>
+      ${clean
+        ? `<p class="hint">Goes with the clean on ${esc(clean)}.${item.superseded ? ' An earlier check-in is the one shown on that clean.' : ''}</p>`
+        : '<p class="hint owner-booked">The clean this went with was removed, so no cleaner sees it now. Remove it, or add a CHECK OUT before it.</p>'}
+      ${item.canRemove
+        ? `<button type="button" class="btn danger block" data-action="owner-remove-checkin" data-id="${esc(item.id)}" data-name="${esc(place)}" data-when="${esc(when)}" style="margin-top:14px">Remove this check-in</button>`
+        : '<p class="hint">Past check-ins cannot be removed.</p>'}
+    </div>`, 'visit');
+  }
+
   function openOwnerJob(id) {
+    if (String(id || '').startsWith('ci_')) return openOwnerCheckIn(id);
     const job = ((state.data && state.data.jobs) || []).find((item) => item.id === id);
     if (!job) return;
     const place = placeLabel(job);
@@ -1202,6 +1282,7 @@
         <span class="pill ${job.assigned || job.status === 'completed' ? esc(job.status) : 'unassigned'}">${esc(ownerStatus(job))}</span>
       </div>
       ${job.address && job.address.toLowerCase() !== place.toLowerCase() ? `<div class="visit-row">${visitIcon('pin')}<div class="grow"><span class="tile-label">Address</span><strong class="pre">${esc(job.address)}</strong></div></div>` : ''}
+      ${checkInRow(job)}
       ${job.bookedByYou ? '<p class="hint">You booked this clean.</p>' : ''}
       ${job.canRemove
         ? `<button type="button" class="btn danger block" data-action="owner-remove-job" data-id="${esc(job.id)}" data-name="${esc(place)}" data-when="${esc(when)}" style="margin-top:14px">Remove this clean</button>`
@@ -1679,6 +1760,7 @@
       </div>
       ${job.bookedByOwner ? `<p class="hint owner-booked">Booked by owner ${esc(job.bookedByOwner)}${jobStaffIds(job).length ? '' : ' · assign a cleaner below'}</p>` : ''}
       ${job.lengthPending && MODE === 'manager' ? '<p class="hint owner-booked">Length to be set: tap ⋯ then Edit and choose the expected clean time.</p>' : ''}
+      ${checkInRow(job)}
       <div class="visit-row">
         ${visitIcon('pin')}
         <div class="grow"><span class="tile-label">Property / address</span><strong>${esc(place)}</strong>${showAddress ? `<span class="pre">${esc(address)}</span>` : ''}</div>
@@ -2687,6 +2769,11 @@
       if (!form) return;
       setChoice(form, target.dataset.group, target.dataset.value);
       if (target.dataset.group === 'staffId') state.staffPicked = true;
+      if (target.dataset.group === 'kind' && form.id === 'ownerJobForm') {
+        const checkIn = target.dataset.value === 'in';
+        form.querySelectorAll('[data-kind-part]').forEach((part) => { part.hidden = (part.dataset.kindPart === 'in') !== checkIn; });
+        form.querySelector('button[type="submit"]').textContent = checkIn ? 'Add check-in' : 'Book clean';
+      }
       if (target.dataset.group === 'recurrence') {
         state.recurrencePicked = true;
         const ahead = document.getElementById('aheadBox');
@@ -2994,6 +3081,16 @@
       });
       return;
     }
+    if (action === 'owner-remove-checkin') {
+      if (!window.confirm(`Remove the ${target.dataset.name} check-in on ${target.dataset.when}?`)) return;
+      guard(async () => {
+        await api(`/api/elite-tasks/owner/checkins/${encodeURIComponent(target.dataset.id)}`, { method: 'DELETE' });
+        toast('Check-in removed');
+        closeSheet();
+        await loadWeek({ keepScroll: true });
+      });
+      return;
+    }
     if (action === 'delete-staff') {
       const name = target.dataset.name;
       if (!window.confirm(`Delete ${name} from the team?\n\nTheir private link stops working. Past cleans keep their name. Upcoming cleans assigned to ${name} become unassigned and stay on the calendar.`)) return;
@@ -3219,6 +3316,21 @@
       event.preventDefault();
       guard(async () => {
         const date = form.elements.namedItem('date').value;
+        if (form.elements.namedItem('kind').value === 'in') {
+          await api('/api/elite-tasks/owner/checkins', {
+            method: 'POST',
+            body: JSON.stringify({
+              propertyId: form.elements.namedItem('propertyId').value,
+              date,
+              time: form.elements.namedItem('checkInTime').value
+            })
+          });
+          toast('Check-in added. It now shows on the clean before it.');
+          closeSheet();
+          showBooked(date);
+          await loadWeek();
+          return;
+        }
         await api('/api/elite-tasks/owner/jobs', {
           method: 'POST',
           body: JSON.stringify({

@@ -620,6 +620,139 @@ async function testOwners() {
   }
 }
 
+async function testCheckIns() {
+  const previousPass = process.env.ELITE_TASKS_PASSWORD;
+  const previousDir = process.env.ELITE_TASKS_DATA_DIR;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elite-tasks-checkins-'));
+  process.env.ELITE_TASKS_PASSWORD = 'test-pass';
+  process.env.ELITE_TASKS_DATA_DIR = dir;
+  const app = express();
+  app.use(express.json());
+  registerEliteTasksRoutes(app, {
+    readClientFull: () => ({ columns: ['Client ID', 'Name', 'Address'], rows: [{ 'Client ID': '#85', Name: 'Tracy', Address: 'Siesta' }] }),
+    writeClientFull: (data) => data
+  });
+  const server = await new Promise((resolve) => {
+    const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
+  });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const headers = { 'Content-Type': 'application/json', 'x-elite-tasks-password': 'test-pass' };
+    const today = businessToday();
+    const range = `from=${addDays(today, -7)}&to=${addDays(today, 30)}&today=${today}`;
+    const call = (method, url, body, extra = headers) => fetch(`${base}${url}`, { method, headers: extra, body: body ? JSON.stringify(body) : undefined });
+    const load = async () => (await fetch(`${base}/api/elite-tasks/week?${range}`, { headers })).json();
+    await call('POST', '/api/elite-tasks/owners', { name: 'Linda' });
+    await call('POST', '/api/elite-tasks/owners', { name: 'Robert' });
+    let week = await load();
+    const linda = week.owners.find((owner) => owner.name === 'Linda');
+    const robert = week.owners.find((owner) => owner.name === 'Robert');
+    const sarah = week.staff.find((person) => person.name === 'Sarah');
+    const [mine, theirs] = week.properties.filter((item) => !item.personal);
+    await call('PUT', `/api/elite-tasks/properties/${mine.id}`, { ...mine, ownerId: linda.id });
+    await call('PUT', `/api/elite-tasks/properties/${theirs.id}`, { ...theirs, ownerId: robert.id });
+    const LH = { 'Content-Type': 'application/json', 'x-elite-owner-token': linda.token };
+    const RH = { 'Content-Type': 'application/json', 'x-elite-owner-token': robert.token };
+    const ownerView = async (h = LH) => (await fetch(`${base}/api/elite-tasks/owner?${range}`, { headers: h })).json();
+    const checkIn = (body, h = LH) => call('POST', '/api/elite-tasks/owner/checkins', body, h);
+    const book = async (date, startTime = '10:00') => {
+      const res = await call('POST', '/api/elite-tasks/owner/jobs', { propertyId: mine.id, date, startTime }, LH);
+      assert.strictEqual(res.status, 201);
+      return (await load()).jobs.find((job) => job.propertyId === mine.id && job.date === date && job.startTime === startTime);
+    };
+
+    // No earlier check-out: refused with a clear message.
+    const early = await checkIn({ propertyId: mine.id, date: addDays(today, 3), time: '16:00' });
+    assert.strictEqual(early.status, 400);
+    assert.ok((await early.json()).error.includes('CHECK OUT'));
+
+    const first = await book(addDays(today, 2));
+    const before = await load();
+    const bookedBefore = before.properties.find((item) => item.id === mine.id).bookedTotal;
+    const reportBefore = (await (await fetch(`${base}/api/elite-tasks/report?today=${today}`, { headers })).json()).totalCleans;
+
+    assert.strictEqual((await checkIn({ propertyId: mine.id, date: addDays(today, 4), time: '16:00' }, { 'Content-Type': 'application/json' })).status, 401);
+    assert.strictEqual((await checkIn({ propertyId: mine.id, date: addDays(today, 4), time: '16:00' }, headers)).status, 401);
+    assert.strictEqual((await checkIn({ propertyId: theirs.id, date: addDays(today, 4) })).status, 404);
+    assert.strictEqual((await checkIn({ propertyId: mine.id, date: addDays(today, -1) })).status, 400);
+    assert.strictEqual((await checkIn({ propertyId: mine.id, date: addDays(today, 4), time: '25:00' })).status, 400);
+    // Same day, but a check-in time before the clean starts has no clean before it.
+    assert.strictEqual((await checkIn({ propertyId: mine.id, date: addDays(today, 2), time: '09:00' })).status, 400);
+    assert.strictEqual((await checkIn({ propertyId: mine.id, date: addDays(today, 4), time: '16:00' })).status, 201);
+    assert.strictEqual((await checkIn({ propertyId: mine.id, date: addDays(today, 4), time: '18:00' })).status, 400);
+    // A second check-in for the same clean is refused.
+    assert.strictEqual((await checkIn({ propertyId: mine.id, date: addDays(today, 5) })).status, 400);
+
+    week = await load();
+    const shown = week.jobs.find((job) => job.id === first.id);
+    assert.deepStrictEqual(shown.nextCheckIn, { date: addDays(today, 4), time: '16:00' });
+    assert.strictEqual(week.jobs.filter((job) => job.propertyId === mine.id).length, 1);
+    assert.strictEqual(week.properties.find((item) => item.id === mine.id).bookedTotal, bookedBefore);
+    assert.strictEqual((await (await fetch(`${base}/api/elite-tasks/report?today=${today}`, { headers })).json()).totalCleans, reportBefore);
+    assert.strictEqual((await fetch(`${base}/api/elite-tasks/invoices?today=${today}`, { headers })).status, 200);
+
+    let portal = await ownerView();
+    assert.strictEqual(portal.checkIns.length, 1);
+    assert.strictEqual(portal.checkIns[0].cleanId, first.id);
+    assert.strictEqual(portal.checkIns[0].canRemove, true);
+    assert.deepStrictEqual(portal.jobs.find((job) => job.id === first.id).nextCheckIn, { date: addDays(today, 4), time: '16:00' });
+    assert.strictEqual((await ownerView(RH)).checkIns.length, 0);
+    assert.ok(!JSON.stringify(await ownerView(RH)).includes(portal.checkIns[0].id));
+
+    // The cleaner sees it once assigned.
+    assert.strictEqual((await call('PATCH', `/api/elite-tasks/jobs/${first.id}`, { staffIds: [sarah.id], allowClash: true })).status, 200);
+    const me = await (await fetch(`${base}/api/elite-tasks/me?${range}`, { headers: { 'x-elite-tasks-token': sarah.token } })).json();
+    assert.deepStrictEqual(me.jobs.find((job) => job.id === first.id).nextCheckIn, { date: addDays(today, 4), time: '16:00' });
+    const one = await (await fetch(`${base}/api/elite-tasks/jobs/${first.id}`, { headers })).json();
+    assert.deepStrictEqual(one.job.nextCheckIn, { date: addDays(today, 4), time: '16:00' });
+
+    // A check-in added before a later check-out goes with the earlier clean.
+    const second = await book(addDays(today, 6));
+    assert.strictEqual((await checkIn({ propertyId: mine.id, date: addDays(today, 8) })).status, 201);
+    week = await load();
+    assert.strictEqual(week.jobs.find((job) => job.id === first.id).nextCheckIn.date, addDays(today, 4));
+    assert.deepStrictEqual(week.jobs.find((job) => job.id === second.id).nextCheckIn, { date: addDays(today, 8), time: '' });
+
+    // Removing the first clean leaves its check-in stored but unattached, since no earlier clean exists.
+    assert.strictEqual((await call('DELETE', `/api/elite-tasks/jobs/${first.id}`)).status, 200);
+    portal = await ownerView();
+    const orphan = portal.checkIns.find((item) => item.date === addDays(today, 4));
+    assert.strictEqual(orphan.cleanId, '');
+    assert.strictEqual((await load()).jobs.find((job) => job.id === second.id).nextCheckIn.date, addDays(today, 8));
+
+    // Removing a check-in clears it from the clean. Another owner cannot remove it.
+    const ci = portal.checkIns.find((item) => item.date === addDays(today, 8));
+    assert.strictEqual((await call('DELETE', `/api/elite-tasks/owner/checkins/${ci.id}`, null, RH)).status, 404);
+    assert.strictEqual((await call('DELETE', `/api/elite-tasks/owner/checkins/${ci.id}`, null, headers)).status, 401);
+    assert.strictEqual((await call('DELETE', `/api/elite-tasks/owner/checkins/${ci.id}`, null, LH)).status, 200);
+    assert.strictEqual((await load()).jobs.find((job) => job.id === second.id).nextCheckIn, null);
+    assert.strictEqual((await call('DELETE', `/api/elite-tasks/owner/checkins/${ci.id}`, null, LH)).status, 404);
+
+    // Removing the clean from the owner side also leaves its check-in unattached rather than deleting it.
+    assert.strictEqual((await call('DELETE', `/api/elite-tasks/owner/jobs/${second.id}`, null, LH)).status, 200);
+    portal = await ownerView();
+    assert.strictEqual(portal.checkIns.length, 1);
+    assert.strictEqual(portal.checkIns[0].cleanId, '');
+    assert.strictEqual((await call('DELETE', `/api/elite-tasks/owner/checkins/${portal.checkIns[0].id}`, null, LH)).status, 200);
+    assert.strictEqual((await ownerView()).checkIns.length, 0);
+
+    // Past check-ins cannot be removed: create one directly with an older "today".
+    const store = createStore(dir);
+    const old = await store.createOwnerJob(linda.id, { propertyId: mine.id, date: addDays(today, -5), startTime: '10:00' }, addDays(today, -6));
+    const past = await store.addOwnerCheckIn(linda.id, { propertyId: mine.id, date: addDays(today, -3), time: '' }, addDays(today, -4));
+    assert.strictEqual(past.cleanId, old.job.id);
+    await assert.rejects(() => store.deleteOwnerCheckIn(linda.id, past.checkIn.id, today), (err) => err.status === 400);
+    assert.strictEqual((await store.checkInPlan())[old.job.id].date, addDays(today, -3));
+    assert.strictEqual((await store.ownerCheckIns(linda.id, { from: addDays(today, -7), to: today }))[0].canRemove, undefined);
+  } finally {
+    server.close();
+    if (previousPass == null) delete process.env.ELITE_TASKS_PASSWORD;
+    else process.env.ELITE_TASKS_PASSWORD = previousPass;
+    if (previousDir == null) delete process.env.ELITE_TASKS_DATA_DIR;
+    else process.env.ELITE_TASKS_DATA_DIR = previousDir;
+  }
+}
+
 async function testDeleteStaff() {
   const previousPass = process.env.ELITE_TASKS_PASSWORD;
   const previousDir = process.env.ELITE_TASKS_DATA_DIR;
@@ -1585,6 +1718,7 @@ async function main() {
   await testDeleteStaff();
   await testStaffProfile();
   await testOwners();
+  await testCheckIns();
   await testHttp();
   await testAssignmentEmail();
   await testPersonalTime();
