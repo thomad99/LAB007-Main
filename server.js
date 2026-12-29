@@ -7491,6 +7491,33 @@ app.put('/api/elite-invoices/clients', (req, res) => {
   }
 });
 
+app.patch('/api/elite-invoices/clients/:id', (req, res) => {
+  try {
+    const clientId = String(req.params.id || '').trim();
+    if (!clientId) return res.status(400).json({ error: 'Client id is required.' });
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    if (!Object.prototype.hasOwnProperty.call(body, 'defaultAmount')) {
+      return res.status(400).json({ error: 'Nothing to update.' });
+    }
+    const amount = Number(body.defaultAmount);
+    if (!Number.isFinite(amount) || amount < 0 || amount > 1000000) {
+      return res.status(400).json({ error: 'Amount must be a number of 0 or more.' });
+    }
+    const clients = readEliteInvoiceClients();
+    const index = clients.findIndex((c) => c.id === clientId);
+    if (index < 0) return res.status(404).json({ error: 'Client not found. Save it on Client Database first.' });
+    if (clients[index].lineItems && clients[index].lineItems.length) {
+      return res.status(409).json({ error: 'Amount is managed by detailed billing lines.' });
+    }
+    clients[index] = normalizeClient({ ...clients[index], defaultAmount: amount });
+    writeEliteInvoiceClients(clients);
+    res.json({ ok: true, client: clients[index] });
+  } catch (err) {
+    console.error('[EliteInvoices] PATCH client error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.delete('/api/elite-invoices/clients/:id', (req, res) => {
   try {
     const clientId = String(req.params.id || '').trim();
