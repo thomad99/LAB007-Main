@@ -811,7 +811,6 @@
     const place = placeLabel(job);
     const label = `${place}, ${ownerStatus(job)}${job.nextCheckIn ? `, next check-in ${checkInText(job.nextCheckIn)}` : ''}`;
     return `<button type="button" class="gcal-event ${tone}" data-action="open-job" data-id="${esc(job.id)}" data-time="${esc(job.startTime)}" title="${esc(label)}" aria-label="${esc(label)}">
-      ${job.nextCheckIn ? '<i class="ci-badge" aria-hidden="true">IN</i>' : ''}
       <span>${esc(place)}</span>
       <span>${esc(ownerStatus(job))}</span>
     </button>`;
@@ -824,17 +823,14 @@
     if (!jobStaffIds(job).length && job.status !== 'completed') {
       const label = `${place}, cleaner N/A${job.nextCheckIn ? `, next check-in ${checkInText(job.nextCheckIn)}` : ''}`;
       return `<button type="button" class="gcal-event unassigned${job.lengthPending ? ' length-pending' : ''}" data-action="open-job" data-id="${esc(job.id)}" data-time="${esc(job.startTime)}" title="${esc(label)}" aria-label="${esc(label)}">
-      ${job.nextCheckIn ? '<i class="ci-badge" aria-hidden="true">IN</i>' : ''}
       <span>${esc(place)}</span>
       <span>N/A</span>
     </button>`;
     }
     const tone = job.status === 'acknowledged' || job.status === 'completed' ? job.status : 'scheduled';
     const who = cleanerFirstNames(job);
-    const badge = job.nextCheckIn ? `<i class="ci-badge" aria-hidden="true">IN</i>` : '';
     const label = `${who ? `${place}, ${who}` : place}${job.nextCheckIn ? `, next check-in ${checkInText(job.nextCheckIn)}` : ''}`;
     return `<button type="button" class="gcal-event ${tone}${job.lengthPending && MODE === 'manager' ? ' length-pending' : ''}" data-action="open-job" data-id="${esc(job.id)}" data-time="${esc(job.startTime)}" title="${esc(label)}" aria-label="${esc(label)}">
-      ${badge}
       <span>${esc(place)}</span>
       ${who ? `<span>${esc(who)}</span>` : ''}
     </button>`;
