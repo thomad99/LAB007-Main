@@ -745,7 +745,7 @@ async function testHttp() {
     const undoRes = await fetch(`${base}/api/elite-tasks/jobs/${doneJob.id}/payment`, { method: 'POST', headers, body: JSON.stringify({ payment: 'none' }) });
     assert.strictEqual(undoRes.status, 200);
     const queue = await (await fetch(queueUrl, { headers })).json();
-    assert.ok(queue.items.some((item) => item.id === doneJob.id && item.invoiced === false && item.invoicedAt === null));
+    assert.ok(queue.items.some((item) => item.id === doneJob.id && item.invoiced === false && item.invoicedAt === null && item.overdue === true && item.week === '2026-11-10'));
     const staffQueue = await fetch(queueUrl, { headers: { 'x-elite-tasks-token': sarah.token } });
     assert.strictEqual(staffQueue.status, 401);
     const staffMark = await fetch(`${base}/api/elite-tasks/jobs/${doneJob.id}/payment`, {
@@ -1150,10 +1150,12 @@ async function testLegacyPersonal() {
 }
 
 function testInvoiceQueue() {
+  assert.strictEqual(invoiceWindowStart('2026-12-22'), '2026-12-22');
   assert.strictEqual(invoiceWindowStart('2026-12-28'), '2026-12-22');
-  assert.strictEqual(invoiceWindowStart('2026-12-29'), '2026-12-22');
+  assert.strictEqual(invoiceWindowStart('2026-12-29'), '2026-12-29');
   assert.strictEqual(invoiceWindowStart('2026-12-30'), '2026-12-29');
   assert.strictEqual(invoiceWindowStart('2027-01-03'), '2026-12-29');
+  assert.strictEqual(invoiceWindowStart('2027-01-04'), '2026-12-29');
   const staff = [{ id: 's1', name: 'Sarah' }, { id: 's2', name: 'Jill' }];
   const customers = [
     { id: 'beach', name: 'Beach road', propertyName: 'Beach road', cleanerPay: '120', invoice: true },
@@ -1177,13 +1179,19 @@ function testInvoiceQueue() {
   const queue = buildInvoiceQueue(jobs, staff, customers, '2026-12-28');
   assert.strictEqual(queue.start, '2026-12-22');
   assert.strictEqual(queue.end, '2026-12-28');
+  assert.strictEqual(queue.weekEnd, '2026-12-28');
   assert.strictEqual(queue.overdueFrom, '2026-11-24');
-  assert.deepStrictEqual(queue.items.map((item) => item.id), ['overdue', 'in-early', 'in-paid', 'in-done', 'in-late']);
+  assert.deepStrictEqual(queue.items.map((item) => item.id), ['overdue', 'old-done', 'in-early', 'in-paid', 'in-done', 'in-late']);
   assert.strictEqual(queue.toSend, 3);
   assert.strictEqual(queue.overdue, 1);
   const byId = Object.fromEntries(queue.items.map((item) => [item.id, item]));
   assert.strictEqual(byId.overdue.overdue, true);
+  assert.strictEqual(byId.overdue.week, '2026-12-15');
+  assert.strictEqual(byId['old-done'].overdue, false);
+  assert.strictEqual(byId['old-done'].week, '2026-12-15');
   assert.strictEqual(byId['in-early'].overdue, false);
+  assert.strictEqual(byId['in-early'].week, '2026-12-22');
+  assert.strictEqual(byId['in-late'].week, '2026-12-22');
   assert.strictEqual(byId['in-late'].staffName, 'Sarah, Jill');
   assert.strictEqual(byId['in-late'].price, '120');
   assert.strictEqual(byId['in-early'].price, '');
@@ -1191,6 +1199,19 @@ function testInvoiceQueue() {
   assert.strictEqual(byId['in-paid'].invoiced, true);
   assert.strictEqual(byId['in-paid'].paid, true);
   assert.strictEqual(byId['in-late'].invoiced, false);
+  const tuesday = buildInvoiceQueue(jobs, staff, customers, '2026-12-29');
+  assert.strictEqual(tuesday.start, '2026-12-29');
+  assert.strictEqual(tuesday.weekEnd, '2027-01-04');
+  assert.strictEqual(tuesday.overdueFrom, '2026-12-01');
+  assert.deepStrictEqual(tuesday.items.map((item) => item.id), ['overdue', 'old-done', 'in-early', 'in-paid', 'in-done', 'in-late', 'future']);
+  const nextDay = Object.fromEntries(tuesday.items.map((item) => [item.id, item]));
+  assert.strictEqual(nextDay['in-early'].overdue, true);
+  assert.strictEqual(nextDay['in-late'].overdue, true);
+  assert.strictEqual(nextDay['in-done'].overdue, false);
+  assert.strictEqual(nextDay.future.overdue, false);
+  assert.strictEqual(nextDay.future.week, '2026-12-29');
+  assert.strictEqual(tuesday.overdue, 3);
+  assert.strictEqual(tuesday.toSend, 4);
 }
 
 async function testPaymentReport() {

@@ -2204,10 +2204,11 @@
     </li>`;
   }
 
-  function invoiceWeeks(items) {
+  function invoiceWeeks(items, current) {
     const weeks = new Map();
+    if (current) weeks.set(current, { start: current, end: addDays(current, 6), items: [] });
     items.forEach((item) => {
-      const start = sundayOf(item.date);
+      const start = item.week || item.date;
       const week = weeks.get(start) || { start, end: addDays(start, 6), items: [] };
       week.items.push(item);
       weeks.set(start, week);
@@ -2218,7 +2219,7 @@
   function invoiceWeekOpen(start) {
     const open = state.invoiceWeeksOpen || {};
     if (Object.prototype.hasOwnProperty.call(open, start)) return open[start];
-    return start === sundayOf(todayISO());
+    return Boolean(state.invoices) && start === state.invoices.start;
   }
 
   function invoiceWeekSection(week) {
@@ -2228,7 +2229,7 @@
     const badges = [
       overdue ? `<span class="pill overdue">${overdue} overdue</span>` : '',
       toInvoice > overdue ? `<span class="pill to-invoice">${toInvoice} to invoice</span>` : '',
-      toInvoice ? '' : '<span class="pill all-done">All invoiced</span>'
+      toInvoice || !week.items.length ? '' : '<span class="pill all-done">All invoiced</span>'
     ].join('');
     return `<section class="inv-week${open ? ' open' : ''}">
       <button type="button" class="inv-week-head" data-action="invoice-week" data-start="${esc(week.start)}" aria-expanded="${open ? 'true' : 'false'}">
@@ -2236,7 +2237,7 @@
         <span class="inv-week-title"><strong>${esc(weekLabel(week.start, week.end))}</strong><small>${week.items.length} clean${week.items.length === 1 ? '' : 's'}</small></span>
         <span class="inv-badges">${badges}</span>
       </button>
-      ${open ? `<ul class="inv-list">${week.items.map(invoiceQueueRow).join('')}</ul>` : ''}
+      ${open ? (week.items.length ? `<ul class="inv-list">${week.items.map(invoiceQueueRow).join('')}</ul>` : '<p class="hint inv-empty">No completed cleans yet this week.</p>') : ''}
     </section>`;
   }
 
@@ -2251,18 +2252,18 @@
     }
     const queue = state.invoices;
     const items = queue.items || [];
-    const year = String(queue.end).slice(0, 4);
-    const weeks = invoiceWeeks(items);
-    const body = weeks.length
+    const year = String(queue.weekEnd || queue.end).slice(0, 4);
+    const weeks = invoiceWeeks(items, queue.start);
+    const body = items.length
       ? `<div class="inv-cols" aria-hidden="true"><span>Date</span><span>Property</span><span>Cleaner</span><span>Payment</span><span>Invoice</span></div>${weeks.map(invoiceWeekSection).join('')}`
       : '<p class="hint">No cleans to invoice. Turn on Invoice for a property on the Properties tab.</p>';
     view.innerHTML = `<div class="report invoice-queue">
       <h2>Invoices to send</h2>
-      <p class="hint">Completed cleans at properties with Invoice on, ${esc(weekdayName(queue.start))}, ${esc(prettyDate(queue.start))} – ${esc(weekdayName(queue.end))}, ${esc(prettyDate(queue.end))}, ${esc(year)}. Older cleans from the previous four weeks that were never invoiced are flagged Overdue. Grouped by week, Sunday to Saturday.</p>
+      <p class="hint">Completed cleans at properties with Invoice on, grouped by invoice week (Tuesday to Monday, invoiced Monday evening). This week: ${esc(weekdayName(queue.start))}, ${esc(prettyDate(queue.start))} – ${esc(weekdayName(queue.weekEnd))}, ${esc(prettyDate(queue.weekEnd))}, ${esc(year)}. Cleans from the previous four weeks that were never invoiced are flagged Overdue.</p>
       <div class="report-grid invoice-kpis">
         <div class="report-kpi"><span>To send</span><strong>${Number(queue.toSend) || 0}</strong></div>
         <div class="report-kpi"><span>Overdue</span><strong>${Number(queue.overdue) || 0}</strong></div>
-        <div class="report-kpi"><span>Invoiced</span><strong>${items.filter((item) => item.invoiced).length}</strong></div>
+        <div class="report-kpi"><span>Invoiced this week</span><strong>${items.filter((item) => item.invoiced && item.week === queue.start).length}</strong></div>
       </div>
       ${body}
     </div>`;
