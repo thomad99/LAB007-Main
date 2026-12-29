@@ -369,8 +369,10 @@
     .inv-empty { margin: 0; padding: 0 14px 14px 38px; }
     .inv-list { list-style: none; margin: 0; padding: 0 10px 10px; display: flex; flex-direction: column; gap: 8px; }
     .inv-row { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "date pay" "prop prop" "who who" "tag tag"; gap: 4px 10px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
-    .inv-row.overdue { background: #fff7f7; border-color: #fecaca; }
-    .inv-row.done .inv-prop, .inv-row.done .inv-who, .inv-row.done .inv-date, .inv-row.done .inv-pay { color: var(--muted); }
+    .inv-row { background: #fef2f2; border-color: #fecaca; transition: background-color .15s, border-color .15s; }
+    .inv-row.overdue { background: #fee2e2; border-color: #fca5a5; }
+    .inv-row.done { background: #ecfdf5; border-color: #a7f3d0; }
+    .inv-row .inv-who, .inv-row .inv-pay-label { color: #44403c; }
     .inv-date { grid-area: date; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 800; }
     .inv-prop { grid-area: prop; font-size: 1.05rem; overflow-wrap: anywhere; }
     .inv-who { grid-area: who; color: var(--muted); font-weight: 650; }

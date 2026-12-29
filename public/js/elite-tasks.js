@@ -2646,11 +2646,24 @@
     if (action === 'payment') {
       const id = target.dataset.id;
       const payment = target.dataset.payment;
+      const queued = state.screen === 'invoices' && state.invoices
+        ? (state.invoices.items || []).find((item) => item.id === id)
+        : null;
+      if (queued && !queued.paid) {
+        queued.invoiced = payment === 'invoiced';
+        queued.overdue = !queued.invoiced && queued.week < state.invoices.start;
+        renderInvoices();
+      }
       guard(async () => {
-        await api(`/api/elite-tasks/jobs/${encodeURIComponent(id)}/payment`, {
-          method: 'POST',
-          body: JSON.stringify({ payment })
-        });
+        try {
+          await api(`/api/elite-tasks/jobs/${encodeURIComponent(id)}/payment`, {
+            method: 'POST',
+            body: JSON.stringify({ payment })
+          });
+        } catch (err) {
+          if (queued) await loadInvoices().catch(() => {});
+          throw err;
+        }
         await loadWeek({ keepScroll: true });
         if (state.screen === 'reports') await loadReport();
         else if (state.screen === 'invoices') {
