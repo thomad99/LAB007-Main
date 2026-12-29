@@ -803,6 +803,7 @@
     if (job.checkInItem) {
       const label = `Check-in ${placeLabel(job)}, ${checkInText(job)}`;
       return `<button type="button" class="gcal-event checkin" data-action="open-job" data-id="${esc(job.id)}" data-time="${esc(job.startTime)}" title="${esc(label)}" aria-label="${esc(label)}">
+      <i class="io-tag" aria-hidden="true">IN</i>
       <span>Check-in</span>
       <span>${esc(placeLabel(job))}</span>
     </button>`;
@@ -811,6 +812,7 @@
     const place = placeLabel(job);
     const label = `${place}, ${ownerStatus(job)}${job.nextCheckIn ? `, next check-in ${checkInText(job.nextCheckIn)}` : ''}`;
     return `<button type="button" class="gcal-event ${tone}" data-action="open-job" data-id="${esc(job.id)}" data-time="${esc(job.startTime)}" title="${esc(label)}" aria-label="${esc(label)}">
+      <i class="io-tag" aria-hidden="true">OUT</i>
       <span>${esc(place)}</span>
       <span>${esc(ownerStatus(job))}</span>
     </button>`;
