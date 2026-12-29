@@ -1758,8 +1758,6 @@
         <span class="visit-avatar">${esc(initials(job.staffName))}</span>
         <div class="grow"><span class="tile-label">Assigned cleaner</span><strong>${esc(job.staffName || 'Unassigned')}</strong></div>
       </div>
-      ${job.bookedByOwner ? `<p class="hint owner-booked">Booked by owner ${esc(job.bookedByOwner)}${jobStaffIds(job).length ? '' : ' · assign a cleaner below'}</p>` : ''}
-      ${job.lengthPending && MODE === 'manager' ? '<p class="hint owner-booked">Length to be set: tap ⋯ then Edit and choose the expected clean time.</p>' : ''}
       ${checkInRow(job)}
       <div class="visit-row">
         ${visitIcon('pin')}
