@@ -36,7 +36,6 @@
     recurrencePicked: false,
     report: null,
     reportLoading: false,
-    reportWeek: tuesdayOf(todayISO()),
     propertyPeriod: { kind: 'all', key: '' },
     propertySort: { key: 'total', dir: 'desc' },
     reportPropertyQuery: '',
@@ -1951,27 +1950,8 @@
     </section>${renderPropertyCounts()}`;
   }
 
-  function reportBounds() {
-    const weeks = (state.report && state.report.weeks) || [];
-    const today = tuesdayOf(todayISO());
-    if (!weeks.length) return { min: today, max: today };
-    const starts = weeks.map((week) => week.start).sort();
-    const latest = starts[starts.length - 1];
-    return { min: starts[0], max: latest > today ? latest : today };
-  }
-
-  function selectedReportWeek() {
-    const start = state.reportWeek || tuesdayOf(todayISO());
-    const end = addDays(start, 6);
-    const found = ((state.report && state.report.weeks) || []).find((week) => week.start === start);
-    return found || { start, end, total: 0, paid: 0, outstandingCount: 0, cleaners: [], outstanding: [] };
-  }
-
   async function loadReport() {
     state.report = await api(`/api/elite-tasks/report?today=${encodeURIComponent(todayISO())}`);
-    const bounds = reportBounds();
-    if (state.reportWeek < bounds.min) state.reportWeek = bounds.min;
-    if (state.reportWeek > bounds.max) state.reportWeek = bounds.max;
     renderReports();
   }
 
@@ -2027,46 +2007,13 @@
       return;
     }
     if (window.matchMedia('(max-width: 799px)').matches) {
-      view.innerHTML = `${renderCleanStats()}<p class="hint">Invoices, payments and exports are on a larger screen.</p>`;
+      view.innerHTML = `${renderCleanStats()}<p class="hint">Exports are on a larger screen.</p>`;
       return;
     }
-    const bounds = reportBounds();
-    const week = selectedReportWeek();
-    const cleanerRows = week.cleaners.length
-      ? week.cleaners.map((person) => `<tr><td>${esc(person.name)}</td><td>${person.count}</td></tr>`).join('')
-      : '<tr><td colspan="2">No cleans this week</td></tr>';
-    const outstandingRows = week.outstanding.length
-      ? week.outstanding.map((job) => `<tr><td>${esc(prettyDate(job.date))}</td><td>${esc(job.propertyName)}</td><td>${esc(job.staffName || 'Unassigned')}</td><td>$ Payment requested</td></tr>`).join('')
-      : '<tr><td colspan="4">No outstanding payments this week</td></tr>';
-    const history = (state.report.weeks || []).map((item) => `<tr class="${item.start === week.start ? 'on' : ''}">
-      <td><button type="button" data-action="report-week" data-start="${esc(item.start)}">${esc(weekLabel(item.start, item.end))}</button></td>
-      <td>${item.total}</td>
-      <td>${esc(item.cleaners.map((person) => `${person.name} ${person.count}`).join(', ') || '—')}</td>
-      <td>${item.outstandingCount}</td>
-      <td>${item.paid}</td>
-    </tr>`).join('');
     view.innerHTML = `<div class="report-export">
       <button type="button" class="btn ghost" data-action="export-properties">Export properties CSV</button>
       <button type="button" class="btn ghost" data-action="export-calendar">Export calendar CSV</button>
-    </div>${renderCleanStats()}<div class="report">
-      <div class="week-nav">
-        <button type="button" class="btn ghost week-arrow" data-action="report-prev" aria-label="Previous report week" ${week.start <= bounds.min ? 'disabled' : ''}>‹</button>
-        <strong>${esc(weekLabel(week.start, week.end))}</strong>
-        <button type="button" class="btn ghost week-arrow" data-action="report-next" aria-label="Next report week" ${week.start >= bounds.max ? 'disabled' : ''}>›</button>
-      </div>
-      <p class="hint">Tuesday through Monday. A clean with more than one cleaner counts for each person.</p>
-      <div class="report-grid">
-        <div class="report-kpi"><span>Total cleans</span><strong>${week.total}</strong></div>
-        <div class="report-kpi"><span>Outstanding payments</span><strong>${week.outstandingCount}</strong></div>
-        <div class="report-kpi"><span>Paid</span><strong>${week.paid}</strong></div>
-      </div>
-      <h2>Cleans per cleaner</h2>
-      <table class="report-table"><thead><tr><th>Cleaner</th><th>Cleans</th></tr></thead><tbody>${cleanerRows}</tbody></table>
-      <h2>Outstanding payments</h2>
-      <table class="report-table"><thead><tr><th>Date</th><th>Client</th><th>Cleaner</th><th>Payment</th></tr></thead><tbody>${outstandingRows}</tbody></table>
-      <h2>Past weeks</h2>
-      <table class="report-table"><thead><tr><th>Week</th><th>Total cleans</th><th>Cleans per cleaner</th><th>Outstanding</th><th>Paid</th></tr></thead><tbody>${history || '<tr><td colspan="5">No cleans yet</td></tr>'}</tbody></table>
-    </div>`;
+    </div>${renderCleanStats()}`;
   }
 
   async function loadInvoices() {
@@ -2076,7 +2023,7 @@
 
   function invoiceQueueRow(item) {
     const label = item.paid ? 'Paid' : (item.invoiced ? 'Invoiced' : 'Mark invoiced');
-    const title = item.paid ? 'Paid. Undo the payment in Reports first.' : (item.invoiced ? 'Click to undo' : 'Mark this invoice as sent');
+    const title = item.paid ? 'Paid. Untick Paid in the booking first.' : (item.invoiced ? 'Click to undo' : 'Mark this invoice as sent');
     return `<li class="inv-row${item.invoiced ? ' done' : ''}${item.overdue ? ' overdue' : ''}">
       <span class="inv-date">${esc(weekdayName(item.date).slice(0, 3))}, ${esc(prettyDate(item.date))}${item.overdue ? '<span class="pill overdue">Overdue</span>' : ''}</span>
       <strong class="inv-prop">${esc(item.propertyName)}</strong>
@@ -2642,14 +2589,6 @@
       if (lightbox) lightbox.hidden = true;
       return;
     }
-    if (action === 'report-prev' || action === 'report-next') {
-      const bounds = reportBounds();
-      const next = addDays(state.reportWeek, action === 'report-next' ? 7 : -7);
-      if (next < bounds.min || next > bounds.max) return;
-      state.reportWeek = next;
-      renderReports();
-      return;
-    }
     if (action === 'open-drill') {
       state.drill = { kind: target.dataset.kind === 'month' ? 'month' : 'week', key: target.dataset.key, span: 1 };
       renderReports();
@@ -2693,11 +2632,6 @@
       state.propertySort = current.key === key
         ? { key, dir: current.dir === 'asc' ? 'desc' : 'asc' }
         : { key, dir: key === 'name' ? 'asc' : 'desc' };
-      renderReports();
-      return;
-    }
-    if (action === 'report-week') {
-      state.reportWeek = target.dataset.start;
       renderReports();
       return;
     }

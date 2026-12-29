@@ -494,7 +494,7 @@ async function testDeleteStaff() {
     assert.strictEqual(calendar.status, 404);
 
     const report = await (await fetch(`${base}/api/elite-tasks/report?today=2026-11-18`, { headers })).json();
-    const names = report.weeks.flatMap((row) => row.cleaners.map((item) => item.name));
+    const names = Object.values(report.people);
     assert.ok(names.includes('Sarah (removed)'));
 
     const readded = await fetch(`${base}/api/elite-tasks/staff`, { method: 'POST', headers, body: JSON.stringify({ name: 'Sarah' }) });
@@ -620,13 +620,8 @@ async function testHttp() {
     });
     assert.strictEqual(paidRes.status, 200);
     const report = await (await fetch(`${base}/api/elite-tasks/report`, { headers })).json();
-    const firstWeek = report.weeks.find((week) => week.start === '2026-11-10');
-    assert.strictEqual(firstWeek.end, '2026-11-16');
-    assert.strictEqual(firstWeek.total, 1);
-    assert.strictEqual(firstWeek.outstandingCount, 1);
-    assert.strictEqual(firstWeek.cleaners[0].name, 'Sarah');
-    const paidWeek = report.weeks.find((week) => week.paid === 1);
-    assert.strictEqual(paidWeek.start, '2026-11-24');
+    assert.strictEqual(report.weeks, undefined);
+    assert.strictEqual(report.daily.find((day) => day.date === '2026-11-16').total, 1);
     const wrongAck = await fetch(`${base}/api/elite-tasks/me/jobs/${booked.jobs[0].id}/ack`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-elite-tasks-token': jill.token },
@@ -1092,8 +1087,6 @@ async function testPersonalTime() {
     const report = await (await fetch(`${base}/api/elite-tasks/report?today=2026-11-23`, { headers })).json();
     assert.strictEqual(report.totalCleans, 2);
     assert.deepStrictEqual(report.months, [{ month: '2026-11', total: 2, completed: 1 }]);
-    assert.ok(report.weeks.every((row) => new Date(row.start + 'T00:00:00Z').getUTCDay() === 2));
-    assert.strictEqual(report.weeks.reduce((sum, row) => sum + row.total, 0), 2);
     assert.strictEqual(report.daily.reduce((sum, day) => sum + day.total, 0), 2);
     assert.ok(!report.daily.some((day) => day.date === '2026-11-19'));
     assert.ok(!report.properties.some((row) => row.name === 'Personal'));
@@ -1266,23 +1259,9 @@ async function testPaymentReport() {
   await store.setPayment(created.assignments[0].jobs[0].id, 'invoiced');
   await store.setPayment(saturday.assignments[0].jobs[0].id, 'paid');
   const report = await store.report('2026-11-22');
-  assert.deepStrictEqual(report.weeks.map((week) => week.start), ['2026-11-17', '2026-11-10']);
-  const first = report.weeks.find((week) => week.start === '2026-11-10');
-  assert.strictEqual(first.end, '2026-11-16');
-  assert.strictEqual(first.total, 1);
-  assert.strictEqual(first.paid, 0);
-  assert.strictEqual(first.outstandingCount, 1);
-  assert.strictEqual(first.outstanding[0].propertyName, 'Beach road');
-  assert.deepStrictEqual(first.cleaners.map((person) => person.name).sort(), ['Jill', 'Sarah']);
-  const later = report.weeks.find((week) => week.start === '2026-11-17');
-  assert.strictEqual(later.end, '2026-11-23');
-  assert.strictEqual(later.total, 2);
-  assert.strictEqual(later.paid, 1);
-  assert.strictEqual(later.outstandingCount, 0);
-  assert.strictEqual(later.cleaners.find((person) => person.name === 'Sarah').count, 1);
+  assert.strictEqual(report.weeks, undefined);
   assert.strictEqual(report.totalCleans, 3);
   assert.deepStrictEqual(report.months, [{ month: '2026-11', total: 3, completed: 0 }]);
-  assert.strictEqual(first.completed, 0);
   assert.deepStrictEqual(report.daily.map((day) => [day.date, day.total]), [['2026-11-15', 1], ['2026-11-21', 1], ['2026-11-22', 1]]);
   assert.deepStrictEqual(report.daily[0].cleaners, { [sarah.id]: 1, [jill.id]: 1 });
   assert.strictEqual(report.people[sarah.id], 'Sarah');
@@ -1307,8 +1286,6 @@ async function testPaymentReport() {
   assert.strictEqual(afterClean.months[0].completed, 1);
   const undone = await store.setPayment(created.assignments[0].jobs[0].id, 'none');
   assert.strictEqual(undone.payment, '');
-  const cleared = await store.report('2026-11-22');
-  assert.strictEqual(cleared.weeks.find((week) => week.start === '2026-11-10').outstandingCount, 0);
   const direct = await store.setPayment(next.assignments[0].jobs[0].id, 'paid');
   assert.strictEqual(direct.payment, 'paid');
   assert.ok(direct.invoicedAt);
