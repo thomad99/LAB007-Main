@@ -51,7 +51,8 @@ const {
   saveClientPhoto,
   readClientPhoto,
   deleteClientPhoto,
-  clientPhotoCounts
+  clientPhotoCounts,
+  roundMoney
 } = require('./lib/elite-invoices');
 const {
   createBankReview,
@@ -7159,6 +7160,71 @@ function latestInvoiceIdFor(clientId) {
   return match ? match.id : '';
 }
 
+function linkedClientIdsForProperty(propertyId) {
+  const ids = new Set([String(propertyId || '').trim()].filter(Boolean));
+  readEliteInvoiceClients().forEach((client) => {
+    if (client && client.propertyId === propertyId && client.id) ids.add(client.id);
+  });
+  return ids;
+}
+
+function invoicesForProperty(propertyId) {
+  const ids = linkedClientIdsForProperty(propertyId);
+  return readEliteInvoiceHistory().filter((invoice) => ids.has(invoice.clientId));
+}
+
+function invoiceTotalForProperty(propertyId) {
+  return roundMoney(invoicesForProperty(propertyId).reduce((sum, invoice) => sum + Number(invoice.amount || 0), 0));
+}
+
+function invoicesForClient(client) {
+  const propertyId = String(client && client.propertyId || '').trim();
+  if (propertyId) return invoicesForProperty(propertyId);
+  const clientId = String(client && client.id || '').trim();
+  return readEliteInvoiceHistory().filter((invoice) => invoice.clientId === clientId);
+}
+
+function invoiceTotalForClient(client) {
+  return roundMoney(invoicesForClient(client).reduce((sum, invoice) => sum + Number(invoice.amount || 0), 0));
+}
+
+function presentInvoiceClients(clients) {
+  return (clients || []).map((client) => ({
+    ...client,
+    invoiceTotal: invoiceTotalForClient(client)
+  }));
+}
+
+async function validateClientPropertyLinks(clients) {
+  const customers = await eliteTasksStore.listCustomers();
+  const propertyIds = new Set(
+    (customers || []).filter((item) => item && !item.personal).map((item) => item.id)
+  );
+  const nextById = new Map(clients.map((client) => [client.id, client]));
+  const existingHolder = new Map();
+  readEliteInvoiceClients().forEach((client) => {
+    if (client && client.propertyId) existingHolder.set(client.propertyId, client);
+  });
+  const claimed = new Map();
+  for (const client of clients) {
+    const propertyId = String(client.propertyId || '').trim();
+    if (!propertyId) continue;
+    if (!propertyIds.has(propertyId)) return 'Property not found.';
+    const holder = existingHolder.get(propertyId);
+    if (holder && holder.id !== client.id) {
+      const holderNext = nextById.get(holder.id);
+      if (!holderNext || String(holderNext.propertyId || '').trim() === propertyId) {
+        return `That property is already linked to ${holder.displayName || holder.id}.`;
+      }
+    }
+    if (claimed.has(propertyId)) {
+      return `That property is already linked to ${claimed.get(propertyId)}.`;
+    }
+    claimed.set(propertyId, client.displayName || client.id);
+  }
+  return null;
+}
+
 function propertyInvoiceClient(property, overrides) {
   const body = overrides && typeof overrides === 'object' ? overrides : {};
   const displayName = String(property.propertyName || property.name || '').trim();
@@ -7565,7 +7631,9 @@ app.get('/api/elite-invoices/properties', async (req, res) => {
         const property = presentManagementProperty(item, owners);
         if (!property) return null;
         property.lastCleanDate = lastCompletedCleanDate(jobs, property.id);
-        property.lastInvoiceId = latestInvoiceIdFor(property.id);
+        const propertyInvoices = invoicesForProperty(property.id);
+        property.lastInvoiceId = propertyInvoices[0] ? propertyInvoices[0].id : '';
+        property.invoiceTotal = invoiceTotalForProperty(property.id);
         return property;
       })
       .filter(Boolean)
@@ -7574,6 +7642,17 @@ app.get('/api/elite-invoices/properties', async (req, res) => {
   } catch (err) {
     console.error('[EliteInvoices] GET properties error:', err);
     res.status(500).json({ error: err.message || 'Could not load properties.' });
+  }
+});
+
+app.get('/api/elite-invoices/properties/:id/invoices', (req, res) => {
+  try {
+    const propertyId = String(req.params.id || '').trim();
+    if (!propertyId) return res.status(400).json({ error: 'Property id is required.' });
+    res.json(invoicesForProperty(propertyId));
+  } catch (err) {
+    console.error('[EliteInvoices] GET property invoices error:', err);
+    res.status(500).json({ error: err.message || 'Could not load property invoices.' });
   }
 });
 
@@ -7743,22 +7822,24 @@ app.put('/api/elite-invoices/client-full/:index', (req, res) => {
 
 app.get('/api/elite-invoices/clients', (req, res) => {
   try {
-    res.json(readEliteInvoiceClients());
+    res.json(presentInvoiceClients(readEliteInvoiceClients()));
   } catch (err) {
     console.error('[EliteInvoices] GET clients error:', err);
     res.status(500).json({ error: err.message });
   }
 });
 
-app.put('/api/elite-invoices/clients', (req, res) => {
+app.put('/api/elite-invoices/clients', async (req, res) => {
   try {
     const body = req.body;
     if (!Array.isArray(body)) return res.status(400).json({ error: 'Expected an array of clients.' });
     const clients = body.map(normalizeClient);
     const validationError = validateEliteInvoiceClients(clients);
     if (validationError) return res.status(400).json({ error: validationError });
+    const linkError = await validateClientPropertyLinks(clients);
+    if (linkError) return res.status(409).json({ error: linkError });
     writeEliteInvoiceClients(clients);
-    res.json({ ok: true, clients });
+    res.json({ ok: true, clients: presentInvoiceClients(clients) });
   } catch (err) {
     console.error('[EliteInvoices] PUT clients error:', err);
     res.status(500).json({ error: err.message });

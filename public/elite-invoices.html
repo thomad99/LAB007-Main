@@ -372,7 +372,7 @@
     #clientDatabaseActions { justify-content: flex-end; margin: 0 0 8px; }
     #invoiceClientsTable {
       table-layout: fixed;
-      min-width: 1100px;
+      min-width: 1400px;
     }
     #invoiceClientsTable th,
     #invoiceClientsTable td {
@@ -380,16 +380,24 @@
       font-size: .82rem;
       vertical-align: middle;
     }
-    #invoiceClientsTable th:nth-child(1) { width: 14%; }
-    #invoiceClientsTable th:nth-child(2) { width: 16%; }
-    #invoiceClientsTable th:nth-child(3) { width: 19%; }
-    #invoiceClientsTable th:nth-child(4) { width: 14%; }
-    #invoiceClientsTable th:nth-child(5) { width: 20%; }
-    #invoiceClientsTable th:nth-child(6) { width: 6%; }
-    #invoiceClientsTable th:nth-child(7) { width: 6%; }
+    #invoiceClientsTable th:nth-child(1) { width: 11%; }
+    #invoiceClientsTable th:nth-child(2) { width: 12%; }
+    #invoiceClientsTable th:nth-child(3) { width: 14%; }
+    #invoiceClientsTable th:nth-child(4) { width: 11%; }
+    #invoiceClientsTable th:nth-child(5) { width: 14%; }
+    #invoiceClientsTable th:nth-child(6) { width: 13%; }
+    #invoiceClientsTable th:nth-child(7) { width: 8%; }
     #invoiceClientsTable th:nth-child(8) { width: 5%; }
+    #invoiceClientsTable th:nth-child(9) { width: 6%; }
+    #invoiceClientsTable th:nth-child(10) { width: 6%; }
+    #invoiceClientsTable .invoice-total {
+      color: var(--cream);
+      font-weight: 700;
+      white-space: nowrap;
+    }
     #invoiceClientsTable input,
-    #invoiceClientsTable textarea {
+    #invoiceClientsTable textarea,
+    #invoiceClientsTable select {
       width: 100%;
       min-height: 38px;
       padding: 6px 8px;
@@ -404,7 +412,8 @@
     }
     #invoiceClientsTable textarea { resize: vertical; line-height: 1.25; }
     #invoiceClientsTable input:focus,
-    #invoiceClientsTable textarea:focus {
+    #invoiceClientsTable textarea:focus,
+    #invoiceClientsTable select:focus {
       outline: none;
       border-color: var(--gold);
     }
@@ -1700,6 +1709,8 @@
               <th>Email</th>
               <th>Deposit Name</th>
               <th>Address Lines</th>
+              <th>Property</th>
+              <th>Invoice Total</th>
               <th>Prefix</th>
               <th>Next #</th>
               <th></th>
@@ -1760,6 +1771,7 @@
               <th class="sortable" data-sort="depositName">Deposit Name <span class="sort-ind" aria-hidden="true"></span></th>
               <th class="sortable" data-sort="invoiceCode">Invoice Code <span class="sort-ind" aria-hidden="true"></span></th>
               <th class="sortable" data-sort="nextInv">Next Inv <span class="sort-ind" aria-hidden="true"></span></th>
+              <th class="sortable" data-sort="invoiceTotal">Invoice Total <span class="sort-ind" aria-hidden="true"></span></th>
               <th>Create</th>
               <th>View</th>
             </tr>
@@ -1936,6 +1948,30 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="propertyInvoicesModal" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="propertyInvoicesTitle">
+      <h2 id="propertyInvoicesTitle">Invoices</h2>
+      <div class="table-wrap">
+        <table class="line-items-table">
+          <thead>
+            <tr>
+              <th>Invoice #</th>
+              <th>Client</th>
+              <th>Invoice Date</th>
+              <th>Cleaning Date</th>
+              <th class="total-col">Amount</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="propertyInvoiceRows"></tbody>
+        </table>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="closePropertyInvoicesBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="clientPhotosModal" aria-hidden="true">
     <div class="modal-card photos-modal-card" role="dialog" aria-modal="true" aria-labelledby="clientPhotosTitle">
       <h2 id="clientPhotosTitle">Property photos</h2>
@@ -1980,6 +2016,10 @@
       const saveInvoiceClientsBtn = document.getElementById('saveInvoiceClientsBtn');
       const invoiceClientRowsEl = document.getElementById('invoiceClientRows');
       let invoiceClientsDirty = false;
+      let linkProperties = [];
+      const propertyInvoicesModal = document.getElementById('propertyInvoicesModal');
+      const propertyInvoiceRowsEl = document.getElementById('propertyInvoiceRows');
+      const closePropertyInvoicesBtn = document.getElementById('closePropertyInvoicesBtn');
       const clientsTab = document.getElementById('clientsTab');
       const clientFullTab = document.getElementById('clientFullTab');
       const invoicesTab = document.getElementById('invoicesTab');
@@ -2333,7 +2373,9 @@
         }
         if (isInvoices) loadInvoices().catch((err) => setStatus(err.message, true));
         if (isClientFull) {
-          renderInvoiceClientRows();
+          Promise.all([invoiceClientsDirty ? Promise.resolve() : loadClients(), loadLinkProperties()])
+            .then(() => renderInvoiceClientRows())
+            .catch((err) => setStatus(err.message, true));
           loadClientFull().catch((err) => setStatus(err.message, true));
         }
         if (isProperties) {
@@ -2387,7 +2429,7 @@
             return String(a.displayName || '').localeCompare(String(b.displayName || ''), undefined, { sensitivity: 'base' });
           });
         if (!visible.length) {
-          invoiceClientRowsEl.innerHTML = `<tr><td colspan="8" class="empty">${clientFullSearchQuery.trim() ? 'No invoice clients match your search.' : 'No invoice clients yet. Click Add Client.'}</td></tr>`;
+          invoiceClientRowsEl.innerHTML = `<tr><td colspan="10" class="empty">${clientFullSearchQuery.trim() ? 'No invoice clients match your search.' : 'No invoice clients yet. Click Add Client.'}</td></tr>`;
           return;
         }
         invoiceClientRowsEl.innerHTML = visible.map((client) => `
@@ -2397,6 +2439,8 @@
             <td><input type="email" data-field="email" value="${escapeHtml(client.email || '')}" placeholder="client@email.com" aria-label="Email"></td>
             <td><input type="text" data-field="depositName" maxlength="120" value="${escapeHtml(client.depositName || '')}" placeholder="Name on bank deposit" aria-label="Deposit Name"></td>
             <td><textarea data-field="billToLines" rows="2" aria-label="Address Lines">${escapeHtml((client.billToLines || []).join('\n'))}</textarea></td>
+            <td>${propertyLinkSelect(client)}</td>
+            <td class="invoice-total">${formatMoney(client.invoiceTotal || 0)}</td>
             <td><input class="prefix" type="text" data-field="invoicePrefix" value="${escapeHtml(client.invoicePrefix || '')}" placeholder="MV" aria-label="Prefix"></td>
             <td><input class="amount" type="number" min="0" max="9999" step="1" data-field="nextSequence" value="${Number(client.nextSequence || 0)}" aria-label="Next #"></td>
             <td class="actions">
@@ -2404,6 +2448,30 @@
             </td>
           </tr>
         `).join('');
+      }
+
+      function propertyLinkSelect(client) {
+        const selected = String(client.propertyId || '');
+        const options = ['<option value=""></option>'].concat(
+          linkProperties.map((property) => {
+            const id = String(property.id || '');
+            const name = String(property.propertyName || property.name || id);
+            return `<option value="${escapeHtml(id)}"${id === selected ? ' selected' : ''}>${escapeHtml(name)}</option>`;
+          })
+        );
+        return `<select data-field="propertyId" aria-label="Property">${options.join('')}</select>`;
+      }
+
+      async function loadLinkProperties() {
+        const res = await apiFetch('/api/elite-invoices/properties');
+        if (res.status === 401) {
+          sessionStorage.removeItem(AUTH_KEY);
+          showLogin('Session expired. Enter password again.');
+          throw new Error('Session expired.');
+        }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not load properties.');
+        linkProperties = Array.isArray(data.properties) ? data.properties : [];
       }
 
       function applyInvoiceClientField(field) {
@@ -2418,6 +2486,8 @@
           client.nextSequence = Number(raw || 0);
         } else if (key === 'invoicePrefix') {
           client.invoicePrefix = raw.trim().toUpperCase();
+        } else if (key === 'propertyId') {
+          client.propertyId = raw.trim();
         } else {
           client[key] = raw.trim();
         }
@@ -2444,6 +2514,7 @@
         if (key === 'invoice') return property.invoice === true ? 'On' : 'Off';
         if (key === 'nextInv') return Number(property.nextInv || 0);
         if (key === 'billingTotal') return propertyBillingAmount(property.billingTotal);
+        if (key === 'invoiceTotal') return Number(property.invoiceTotal || 0);
         if (key === 'lastCleanDate') return propertyCleaningDateValue(property);
         return String(property[key] || '');
       }
@@ -2452,7 +2523,7 @@
         const left = propertySortValue(a, propertySortMode);
         const right = propertySortValue(b, propertySortMode);
         let cmp;
-        if (propertySortMode === 'nextInv' || propertySortMode === 'billingTotal') {
+        if (propertySortMode === 'nextInv' || propertySortMode === 'billingTotal' || propertySortMode === 'invoiceTotal') {
           cmp = left - right;
         } else {
           cmp = String(left).localeCompare(String(right), undefined, { numeric: true, sensitivity: 'base' });
@@ -2495,6 +2566,7 @@
           property.doorCode,
           property.cleanerPay,
           property.billingTotal,
+          formatMoney(property.invoiceTotal || 0),
           propertyCleaningDateValue(property),
           property.invoice === true ? 'On' : 'Off',
           property.ownerName,
@@ -2521,7 +2593,7 @@
             : (managementProperties.length ? String(managementProperties.length) : '');
         }
         if (!visible.length) {
-          propertyRowsEl.innerHTML = `<tr><td colspan="18" class="empty">${propertySearchQuery.trim() ? 'No properties match your search.' : 'No properties yet.'}</td></tr>`;
+          propertyRowsEl.innerHTML = `<tr><td colspan="19" class="empty">${propertySearchQuery.trim() ? 'No properties match your search.' : 'No properties yet.'}</td></tr>`;
           fitPropertyColumns();
           return;
         }
@@ -2564,6 +2636,7 @@
             <td data-label="Deposit Name"><input type="text" data-field="depositName" maxlength="120" value="${escapeHtml(property.depositName || '')}" aria-label="Deposit Name"></td>
             <td data-label="Invoice Code"><input type="text" data-field="invoiceCode" maxlength="40" value="${escapeHtml(property.invoiceCode || '')}" aria-label="Invoice Code"></td>
             <td data-label="Next Inv"><input type="number" min="0" max="9999" step="1" data-field="nextInv" value="${Number(property.nextInv || 0)}" aria-label="Next Inv"></td>
+            <td data-label="Invoice Total">${propertyReadOnly(formatMoney(property.invoiceTotal || 0))}</td>
             <td data-label="Create"><button type="button" class="btn btn-small" data-action="create-property">Create</button></td>
             <td data-label="View"><button type="button" class="btn-secondary btn-small" data-action="view-property">View</button></td>
           </tr>`;
@@ -2718,31 +2791,55 @@
         }
       }
 
+      function closePropertyInvoicesModal() {
+        if (!propertyInvoicesModal) return;
+        propertyInvoicesModal.classList.remove('open');
+        propertyInvoicesModal.setAttribute('aria-hidden', 'true');
+      }
+
+      function openPropertyInvoicesModal(property, list) {
+        const title = document.getElementById('propertyInvoicesTitle');
+        if (title) title.textContent = (property && (property.propertyName || property.name)) || 'Invoices';
+        propertyInvoiceRowsEl.innerHTML = list.map((invoice) => `
+          <tr data-id="${escapeHtml(invoice.id)}">
+            <td>${escapeHtml(invoice.invoiceNumber || '')}</td>
+            <td>${escapeHtml(invoice.clientDisplayName || '')}</td>
+            <td>${escapeHtml(invoice.date || '')}</td>
+            <td>${escapeHtml(invoice.serviceDate || '')}</td>
+            <td class="total-col">${formatMoney(invoice.amount)}</td>
+            <td><button type="button" class="btn-secondary btn-small" data-action="view-linked-invoice">View</button></td>
+          </tr>
+        `).join('');
+        propertyInvoicesModal.classList.add('open');
+        propertyInvoicesModal.setAttribute('aria-hidden', 'false');
+      }
+
       async function viewPropertyInvoice(propertyId, button) {
         const property = managementProperties.find((item) => item.id === propertyId);
-        let invoiceId = property && property.lastInvoiceId;
-        if (!invoiceId) {
-          try {
-            const res = await apiFetch('/api/elite-invoices/invoices');
-            if (res.status === 401) {
-              sessionStorage.removeItem(AUTH_KEY);
-              showLogin('Session expired. Enter password again.');
-              throw new Error('Session expired.');
-            }
-            const list = res.ok ? await res.json() : [];
-            const match = (Array.isArray(list) ? list : []).find((row) => row.clientId === propertyId);
-            invoiceId = match && match.id;
-            if (property && invoiceId) property.lastInvoiceId = invoiceId;
-          } catch (err) {
-            setStatus(err.message, true);
+        button.disabled = true;
+        try {
+          const res = await apiFetch('/api/elite-invoices/properties/' + encodeURIComponent(propertyId) + '/invoices');
+          if (res.status === 401) {
+            sessionStorage.removeItem(AUTH_KEY);
+            showLogin('Session expired. Enter password again.');
+            throw new Error('Session expired.');
+          }
+          const list = res.ok ? await res.json() : [];
+          if (!res.ok) {
+            const err = list && list.error ? list : {};
+            throw new Error(err.error || 'Could not load invoices.');
+          }
+          if (!Array.isArray(list) || !list.length) {
+            setStatus('Invoice not found.', true);
             return;
           }
+          openPropertyInvoicesModal(property, list);
+          setStatus('');
+        } catch (err) {
+          setStatus(err.message, true);
+        } finally {
+          button.disabled = false;
         }
-        if (!invoiceId) {
-          setStatus('Invoice not found.', true);
-          return;
-        }
-        await viewInvoice(invoiceId, button);
       }
 
       function showPropertiesAutosaveState(state, message, retry) {
@@ -4673,6 +4770,9 @@
       invoiceClientRowsEl.addEventListener('input', (event) => {
         if (event.target.matches('[data-field]')) applyInvoiceClientField(event.target);
       });
+      invoiceClientRowsEl.addEventListener('change', (event) => {
+        if (event.target.matches('select[data-field="propertyId"]')) applyInvoiceClientField(event.target);
+      });
       invoiceClientRowsEl.addEventListener('click', (event) => {
         const btn = event.target.closest('[data-action="delete-client"]');
         if (btn) deleteClient(btn.closest('tr').dataset.id, btn);
@@ -4746,6 +4846,14 @@
       });
       clientPhotosFileInput.addEventListener('change', () => {
         uploadClientPhotos(clientPhotosFileInput.files);
+      });
+      closePropertyInvoicesBtn.addEventListener('click', closePropertyInvoicesModal);
+      propertyInvoicesModal.addEventListener('click', (event) => {
+        if (event.target === propertyInvoicesModal) closePropertyInvoicesModal();
+        const viewBtn = event.target.closest('[data-action="view-linked-invoice"]');
+        if (!viewBtn) return;
+        const row = viewBtn.closest('tr[data-id]');
+        if (row) viewInvoice(row.dataset.id, viewBtn);
       });
       closeClientPhotosBtn.addEventListener('click', closeClientPhotosModal);
       clientPhotosModal.addEventListener('click', (event) => {
