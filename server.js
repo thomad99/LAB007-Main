@@ -7157,6 +7157,8 @@ function requireEliteInvoicesAuth(req, res, next) {
   if (p === '/auth/login') return next();
   // Public contract signing (token links shared with clients/employees).
   if (/^\/contracts\/sign\//.test(p)) return next();
+  // Public cleaner-agreement signing links.
+  if (/^\/cleaner-agreements\/sign\//.test(p)) return next();
   if (!eliteInvoicesAuthRequired()) return next();
 
   const given = eliteInvoicesPasswordFromRequest(req);
@@ -7779,6 +7781,145 @@ const eliteContractEsign = createContractEsign({
 });
 eliteContractEsign.register(app);
 console.log('[EliteManagement] contracts data dir:', eliteContractsDataDir);
+
+const { createCleanerAgreements } = require('./lib/cleanerAgreements');
+const eliteCleanerAgreements = createCleanerAgreements({
+  dataDir: path.join(eliteInvoicesDataDir, 'cleaner-agreements'),
+  templatePdf: path.join(__dirname, 'data', 'marketing-manager', 'Elite_Cleaning_Cleaner_Agreement.pdf'),
+  libDir: path.join(__dirname, 'lib'),
+  apiPrefix: '/api/elite-invoices',
+  signPagePath: '/Elite-Management/sign',
+  getEmailTransporter: () => emailTransporter,
+  getFromEmail: () =>
+    process.env.ELITE_INVOICES_FROM || process.env.SMTP_FROM || process.env.SMTP_USER || 'noreply@lab007.ai',
+  publicBaseUrl: (req) => {
+    const proto = String(req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
+    const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
+    return host ? `${proto}://${host}` : '';
+  }
+});
+
+function sendCleanerAgreementError(res, error) {
+  const status = error.status || 500;
+  return res.status(status).json({ error: error.message || 'Request failed' });
+}
+
+app.get('/api/elite-invoices/cleaner-agreements', (req, res) => {
+  try {
+    res.json({ agreements: eliteCleanerAgreements.list() });
+  } catch (error) {
+    sendCleanerAgreementError(res, error);
+  }
+});
+
+app.post('/api/elite-invoices/cleaner-agreements', (req, res) => {
+  try {
+    const agreement = eliteCleanerAgreements.prepare(req.body || {});
+    res.status(201).json({ agreement });
+  } catch (error) {
+    sendCleanerAgreementError(res, error);
+  }
+});
+
+app.get('/api/elite-invoices/cleaner-agreements/:id/document', (req, res) => {
+  try {
+    const row = eliteCleanerAgreements.findById(req.params.id);
+    if (!row) return res.status(404).json({ error: 'Agreement not found' });
+    const filePath = eliteCleanerAgreements.currentPdf(row);
+    if (!filePath) return res.status(404).json({ error: 'Document file not found' });
+    res.type('application/pdf');
+    return res.sendFile(path.resolve(filePath));
+  } catch (error) {
+    return sendCleanerAgreementError(res, error);
+  }
+});
+
+app.get('/api/elite-invoices/cleaner-agreements/:id/signed-document', (req, res) => {
+  try {
+    const row = eliteCleanerAgreements.findById(req.params.id);
+    if (!row || !row.signedPdfPath || !fs.existsSync(row.signedPdfPath)) {
+      return res.status(404).json({ error: 'Signed document not found' });
+    }
+    res.type('application/pdf');
+    return res.sendFile(path.resolve(row.signedPdfPath));
+  } catch (error) {
+    return sendCleanerAgreementError(res, error);
+  }
+});
+
+app.post('/api/elite-invoices/cleaner-agreements/:id/company-sign', (req, res) => {
+  try {
+    const agreement = eliteCleanerAgreements.companySign(req.params.id, req.body || {});
+    res.json({ agreement });
+  } catch (error) {
+    sendCleanerAgreementError(res, error);
+  }
+});
+
+app.post('/api/elite-invoices/cleaner-agreements/:id/send', async (req, res) => {
+  try {
+    const result = await eliteCleanerAgreements.sendLink(req.params.id, req.body?.email, req);
+    res.json(result);
+  } catch (error) {
+    sendCleanerAgreementError(res, error);
+  }
+});
+
+app.get('/api/elite-invoices/cleaner-agreements/sign/:token', (req, res) => {
+  try {
+    const row = eliteCleanerAgreements.findByToken(req.params.token);
+    if (!row) return res.status(404).json({ error: 'Agreement not found' });
+    if (!row.companySignedAt) {
+      return res.status(409).json({ error: 'The company has not signed this agreement yet.' });
+    }
+    return res.json({ contract: eliteCleanerAgreements.signView(row) });
+  } catch (error) {
+    return sendCleanerAgreementError(res, error);
+  }
+});
+
+app.get('/api/elite-invoices/cleaner-agreements/sign/:token/document', (req, res) => {
+  try {
+    const row = eliteCleanerAgreements.findByToken(req.params.token);
+    if (!row) return res.status(404).json({ error: 'Agreement not found' });
+    if (!row.companySignedAt) {
+      return res.status(409).json({ error: 'The company has not signed this agreement yet.' });
+    }
+    const filePath = eliteCleanerAgreements.currentPdf(row);
+    if (!filePath) return res.status(404).json({ error: 'Document file not found' });
+    res.type('application/pdf');
+    return res.sendFile(path.resolve(filePath));
+  } catch (error) {
+    return sendCleanerAgreementError(res, error);
+  }
+});
+
+app.get('/api/elite-invoices/cleaner-agreements/sign/:token/download', (req, res) => {
+  try {
+    const row = eliteCleanerAgreements.findByToken(req.params.token);
+    if (!row) return res.status(404).json({ error: 'Agreement not found' });
+    if (!row.cleanerSignedAt || !row.signedPdfPath || !fs.existsSync(row.signedPdfPath)) {
+      return res.status(409).json({ error: 'Agreement must be signed before download' });
+    }
+    const safeName = String(row.cleanerName || 'cleaner').replace(/[^a-zA-Z0-9_-]+/g, '_');
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeName}-cleaner-agreement-signed.pdf"`);
+    return res.sendFile(path.resolve(row.signedPdfPath));
+  } catch (error) {
+    return sendCleanerAgreementError(res, error);
+  }
+});
+
+app.post('/api/elite-invoices/cleaner-agreements/sign/:token', (req, res) => {
+  try {
+    const row = eliteCleanerAgreements.cleanerSign(req.params.token, req.body || {});
+    res.json({ success: true, signedAt: row.cleanerSignedAt });
+  } catch (error) {
+    sendCleanerAgreementError(res, error);
+  }
+});
+
+console.log('[EliteManagement] cleaner agreements ready');
 
 // SRQ Cleaning - Sarasota cleaning services
 app.get('/SRQCleaning', (req, res) => {
