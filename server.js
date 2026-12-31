@@ -7471,8 +7471,9 @@ app.post('/api/clp-crm', (req, res) => {
 app.get('/api/elite-invoices/properties', async (req, res) => {
   try {
     const list = await eliteTasksStore.listCustomers();
+    const owners = await eliteTasksStore.listOwners();
     const properties = list
-      .map(presentManagementProperty)
+      .map((item) => presentManagementProperty(item, owners))
       .filter(Boolean)
       .sort((a, b) => String(a.propertyName || a.name).localeCompare(String(b.propertyName || b.name), undefined, { numeric: true, sensitivity: 'base' }));
     res.json({ ok: true, properties });

@@ -409,23 +409,17 @@
       border-color: var(--gold);
     }
     #propertiesTable {
-      table-layout: fixed;
-      min-width: 1180px;
+      table-layout: auto;
+      min-width: 2100px;
     }
     #propertiesTable th,
     #propertiesTable td {
-      padding: 8px 5px;
+      padding: 8px 6px;
       font-size: .82rem;
-      vertical-align: middle;
+      vertical-align: top;
     }
-    #propertiesTable th:nth-child(1) { width: 16%; }
-    #propertiesTable th:nth-child(2) { width: 20%; }
-    #propertiesTable th:nth-child(3) { width: 14%; }
-    #propertiesTable th:nth-child(4) { width: 16%; }
-    #propertiesTable th:nth-child(5) { width: 14%; }
-    #propertiesTable th:nth-child(6) { width: 10%; }
-    #propertiesTable th:nth-child(7) { width: 10%; }
-    #propertiesTable input {
+    #propertiesTable input,
+    #propertiesTable textarea {
       width: 100%;
       min-height: 38px;
       padding: 6px 8px;
@@ -438,31 +432,66 @@
       font-size: .82rem;
       box-sizing: border-box;
     }
-    #propertiesTable input:focus {
+    #propertiesTable textarea {
+      min-height: 64px;
+      resize: vertical;
+      line-height: 1.3;
+    }
+    #propertiesTable input:focus,
+    #propertiesTable textarea:focus {
       outline: none;
       border-color: var(--gold);
     }
-    #propertiesTable input.just-saved {
+    #propertiesTable input.just-saved,
+    #propertiesTable textarea.just-saved {
       border-color: rgba(111, 211, 148, .8) !important;
       box-shadow: 0 0 0 2px rgba(111, 211, 148, .18);
     }
-    #propertiesTable input.save-error { border-color: rgba(255, 140, 140, .75) !important; }
+    #propertiesTable input.save-error,
+    #propertiesTable textarea.save-error { border-color: rgba(255, 140, 140, .75) !important; }
     #propertiesTable .property-name {
       font-weight: 700;
       color: var(--cream);
     }
-    #propertiesTable .property-meta {
-      margin-top: 3px;
-      color: var(--muted);
-      font-size: .75rem;
+    #propertiesTable .property-ro {
+      display: block;
+      min-height: 38px;
+      padding: 8px 0 0;
+      color: var(--text);
       white-space: pre-wrap;
+      word-break: break-word;
+    }
+    #propertiesTable .property-ro.is-empty { color: rgba(255, 255, 255, .4); }
+    #propertiesTable td[data-label="Created"] .property-ro,
+    #propertiesTable td[data-label="Invoice"] .property-ro,
+    #propertiesTable td[data-label="Payment"] .property-ro,
+    #propertiesTable td[data-label="Door code"] .property-ro {
+      white-space: nowrap;
     }
     @media (max-width: 700px) {
       #propertiesTable {
         min-width: 0;
         table-layout: auto;
       }
-      #propertiesTable thead { display: none; }
+      #propertiesTable thead,
+      #propertiesTable thead tr,
+      #propertiesTable thead th {
+        display: block;
+        width: 100%;
+      }
+      #propertiesTable thead tr {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 8px;
+      }
+      #propertiesTable thead th {
+        width: auto;
+        padding: 6px 8px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: rgba(255, 255, 255, .03);
+      }
       #propertiesTable,
       #propertiesTable tbody,
       #propertiesTable tr,
@@ -1667,7 +1696,7 @@
         <input
           type="search"
           id="propertySearch"
-          placeholder="Search property, address, bill to, email, deposit, invoice code..."
+          placeholder="Search property, address, door code, owner, notes, bill to, email..."
           autocomplete="off"
         >
         <div class="client-search-row">
@@ -1679,13 +1708,22 @@
         <table id="propertiesTable">
           <thead>
             <tr>
-              <th>Property</th>
-              <th>Address</th>
-              <th>Bill to Name</th>
-              <th>Email</th>
-              <th>Deposit Name</th>
-              <th>Invoice Code</th>
-              <th>Next Inv</th>
+              <th class="sortable is-active" data-sort="propertyName">Property <span class="sort-ind" aria-hidden="true">▲</span></th>
+              <th class="sortable" data-sort="address">Address <span class="sort-ind" aria-hidden="true"></span></th>
+              <th class="sortable" data-sort="phone">Phone <span class="sort-ind" aria-hidden="true"></span></th>
+              <th class="sortable" data-sort="doorCode">Door code <span class="sort-ind" aria-hidden="true"></span></th>
+              <th class="sortable" data-sort="cleanerPay">Payment <span class="sort-ind" aria-hidden="true"></span></th>
+              <th class="sortable" data-sort="invoice">Invoice <span class="sort-ind" aria-hidden="true"></span></th>
+              <th class="sortable" data-sort="ownerName">Owner <span class="sort-ind" aria-hidden="true"></span></th>
+              <th class="sortable" data-sort="frequency">Frequency <span class="sort-ind" aria-hidden="true"></span></th>
+              <th class="sortable" data-sort="cleaner">Cleaner <span class="sort-ind" aria-hidden="true"></span></th>
+              <th class="sortable" data-sort="notes">Notes <span class="sort-ind" aria-hidden="true"></span></th>
+              <th class="sortable" data-sort="createdAt">Created <span class="sort-ind" aria-hidden="true"></span></th>
+              <th class="sortable" data-sort="billToName">Bill to Name <span class="sort-ind" aria-hidden="true"></span></th>
+              <th class="sortable" data-sort="email">Email <span class="sort-ind" aria-hidden="true"></span></th>
+              <th class="sortable" data-sort="depositName">Deposit Name <span class="sort-ind" aria-hidden="true"></span></th>
+              <th class="sortable" data-sort="invoiceCode">Invoice Code <span class="sort-ind" aria-hidden="true"></span></th>
+              <th class="sortable" data-sort="nextInv">Next Inv <span class="sort-ind" aria-hidden="true"></span></th>
             </tr>
           </thead>
           <tbody id="propertyRows"></tbody>
@@ -1921,6 +1959,8 @@
       const propertiesAutosaveStateEl = document.getElementById('propertiesAutosaveState');
       let managementProperties = [];
       let propertySearchQuery = '';
+      let propertySortMode = 'propertyName';
+      let propertySortDir = 'asc';
       const filterClient = document.getElementById('filterClient');
       const filterPaid = document.getElementById('filterPaid');
       const filterSearch = document.getElementById('filterSearch');
@@ -2315,6 +2355,64 @@
       let propertySavesInFlight = 0;
       let propertiesAutosaveHideTimer = null;
       const PROPERTY_FIELDS = ['billToName', 'email', 'depositName', 'invoiceCode', 'nextInv'];
+      const propertiesTableHead = document.querySelector('#propertiesTable thead');
+
+      function propertyReadOnly(value) {
+        const text = String(value || '').trim();
+        return text
+          ? `<span class="property-ro">${escapeHtml(text)}</span>`
+          : `<span class="property-ro is-empty">—</span>`;
+      }
+
+      function propertyCreatedLabel(value) {
+        const raw = String(value || '').trim();
+        if (!raw) return '';
+        const date = new Date(raw);
+        if (Number.isNaN(date.getTime())) return raw;
+        return date.toLocaleDateString('en-US', { timeZone: 'America/New_York' });
+      }
+
+      function propertySortValue(property, key) {
+        if (key === 'propertyName') return String(property.propertyName || property.name || '');
+        if (key === 'invoice') return property.invoice === true ? 'On' : 'Off';
+        if (key === 'nextInv') return Number(property.nextInv || 0);
+        if (key === 'createdAt') return String(property.createdAt || '');
+        return String(property[key] || '');
+      }
+
+      function compareProperties(a, b) {
+        const left = propertySortValue(a, propertySortMode);
+        const right = propertySortValue(b, propertySortMode);
+        let cmp;
+        if (propertySortMode === 'nextInv') {
+          cmp = left - right;
+        } else {
+          cmp = String(left).localeCompare(String(right), undefined, { numeric: true, sensitivity: 'base' });
+        }
+        if (cmp === 0) {
+          cmp = String(a.propertyName || a.name || '').localeCompare(String(b.propertyName || b.name || ''), undefined, { numeric: true, sensitivity: 'base' });
+        }
+        return propertySortDir === 'desc' ? -cmp : cmp;
+      }
+
+      function syncPropertySortHeadings() {
+        if (!propertiesTableHead) return;
+        propertiesTableHead.querySelectorAll('th.sortable').forEach((th) => {
+          const active = th.dataset.sort === propertySortMode;
+          th.classList.toggle('is-active', active);
+          const ind = th.querySelector('.sort-ind');
+          if (ind) ind.textContent = active ? (propertySortDir === 'asc' ? '▲' : '▼') : '';
+        });
+      }
+
+      function captureVisiblePropertyEdits() {
+        if (!propertyRowsEl) return;
+        Array.from(propertyRowsEl.querySelectorAll('tr[data-id]')).forEach((row) => {
+          const property = managementProperties.find((item) => item.id === row.dataset.id);
+          if (!property) return;
+          Object.assign(property, propertyRowValues(row));
+        });
+      }
 
       function propertyMatchesSearch(property, query) {
         const q = String(query || '').trim().toLowerCase();
@@ -2323,7 +2421,15 @@
           property.propertyName,
           property.name,
           property.address,
+          property.phone,
           property.doorCode,
+          property.cleanerPay,
+          property.invoice === true ? 'On' : 'Off',
+          property.ownerName,
+          property.frequency,
+          property.cleaner,
+          property.notes,
+          property.createdAt,
           property.billToName,
           property.email,
           property.depositName,
@@ -2334,26 +2440,35 @@
 
       function renderManagementProperties() {
         if (!propertyRowsEl) return;
-        const visible = managementProperties.filter((property) => propertyMatchesSearch(property, propertySearchQuery));
+        const visible = managementProperties
+          .filter((property) => propertyMatchesSearch(property, propertySearchQuery))
+          .slice()
+          .sort(compareProperties);
+        syncPropertySortHeadings();
         if (propertySearchMeta) {
           propertySearchMeta.textContent = propertySearchQuery.trim()
             ? `${visible.length} of ${managementProperties.length}`
             : (managementProperties.length ? String(managementProperties.length) : '');
         }
         if (!visible.length) {
-          propertyRowsEl.innerHTML = `<tr><td colspan="7" class="empty">${propertySearchQuery.trim() ? 'No properties match your search.' : 'No properties yet.'}</td></tr>`;
+          propertyRowsEl.innerHTML = `<tr><td colspan="16" class="empty">${propertySearchQuery.trim() ? 'No properties match your search.' : 'No properties yet.'}</td></tr>`;
           return;
         }
         propertyRowsEl.innerHTML = visible.map((property) => {
           const name = property.propertyName || property.name || 'Property';
-          const door = property.doorCode ? `Door code ${property.doorCode}` : '';
           return `
           <tr data-id="${escapeHtml(property.id)}">
-            <td>
-              <div class="property-name">${escapeHtml(name)}</div>
-              ${door ? `<div class="property-meta">${escapeHtml(door)}</div>` : ''}
-            </td>
-            <td>${property.address ? `<div class="property-meta">${escapeHtml(property.address)}</div>` : ''}</td>
+            <td data-label="Property"><div class="property-name">${escapeHtml(name)}</div></td>
+            <td data-label="Address">${propertyReadOnly(property.address)}</td>
+            <td data-label="Phone">${propertyReadOnly(property.phone)}</td>
+            <td data-label="Door code">${propertyReadOnly(property.doorCode)}</td>
+            <td data-label="Payment">${propertyReadOnly(property.cleanerPay)}</td>
+            <td data-label="Invoice">${propertyReadOnly(property.invoice === true ? 'On' : 'Off')}</td>
+            <td data-label="Owner">${propertyReadOnly(property.ownerName)}</td>
+            <td data-label="Frequency">${propertyReadOnly(property.frequency)}</td>
+            <td data-label="Cleaner">${propertyReadOnly(property.cleaner)}</td>
+            <td data-label="Notes">${propertyReadOnly(property.notes)}</td>
+            <td data-label="Created">${propertyReadOnly(propertyCreatedLabel(property.createdAt))}</td>
             <td data-label="Bill to Name"><input type="text" data-field="billToName" maxlength="160" value="${escapeHtml(property.billToName || '')}" aria-label="Bill to Name"></td>
             <td data-label="Email"><input type="email" data-field="email" maxlength="120" value="${escapeHtml(property.email || '')}" aria-label="Email"></td>
             <td data-label="Deposit Name"><input type="text" data-field="depositName" maxlength="120" value="${escapeHtml(property.depositName || '')}" aria-label="Deposit Name"></td>
@@ -2456,7 +2571,7 @@
           PROPERTY_FIELDS.forEach((key) => {
             property[key] = saved[key];
           });
-          row.querySelectorAll('input').forEach((input) => {
+          row.querySelectorAll('input, textarea').forEach((input) => {
             input.classList.remove('save-error');
             input.classList.add('just-saved');
             window.clearTimeout(input._savedFlash);
@@ -2466,7 +2581,7 @@
             showPropertiesAutosaveState('saved', `Saved ${property.propertyName || property.name || 'property'}`);
           }
         } catch (err) {
-          row.querySelectorAll('input').forEach((input) => input.classList.add('save-error'));
+          row.querySelectorAll('input, textarea').forEach((input) => input.classList.add('save-error'));
           showPropertiesAutosaveState('error', err.message || 'Save failed', () => flushPropertyAutosave(propertyId));
         } finally {
           propertySavesInFlight = Math.max(0, propertySavesInFlight - 1);
@@ -4578,14 +4693,23 @@
       propertiesTab.addEventListener('click', () => showPanel('properties'));
       if (propertySearch) {
         propertySearch.addEventListener('input', () => {
-          if (propertyRowsEl) {
-            Array.from(propertyRowsEl.querySelectorAll('tr[data-id]')).forEach((row) => {
-              const property = managementProperties.find((item) => item.id === row.dataset.id);
-              if (!property) return;
-              Object.assign(property, propertyRowValues(row));
-            });
-          }
+          captureVisiblePropertyEdits();
           propertySearchQuery = propertySearch.value;
+          renderManagementProperties();
+        });
+      }
+      if (propertiesTableHead) {
+        propertiesTableHead.addEventListener('click', (event) => {
+          const th = event.target.closest('th.sortable[data-sort]');
+          if (!th) return;
+          captureVisiblePropertyEdits();
+          const next = th.dataset.sort;
+          if (propertySortMode === next) {
+            propertySortDir = propertySortDir === 'asc' ? 'desc' : 'asc';
+          } else {
+            propertySortMode = next;
+            propertySortDir = 'asc';
+          }
           renderManagementProperties();
         });
       }
