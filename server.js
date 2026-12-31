@@ -6932,6 +6932,56 @@ function writeEliteClientFull(data) {
   return normalized;
 }
 
+function eliteClientDatabaseExportPayload(data) {
+  const normalized = normalizeEliteClientFull(data);
+  return {
+    sheet: normalized.sheet,
+    columns: normalized.columns,
+    rows: normalized.rows
+  };
+}
+
+function invalidEliteClientDatabaseExport() {
+  const err = new Error('File is not a valid client database export.');
+  err.status = 400;
+  return err;
+}
+
+function parseEliteClientDatabaseImport(raw) {
+  let data = raw;
+  if (typeof data === 'string') {
+    try {
+      data = JSON.parse(data);
+    } catch (_) {
+      throw invalidEliteClientDatabaseExport();
+    }
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw invalidEliteClientDatabaseExport();
+  }
+  if (!Array.isArray(data.columns) || !Array.isArray(data.rows)) {
+    throw invalidEliteClientDatabaseExport();
+  }
+  const columns = data.columns.map((col) => String(col || '').trim()).filter(Boolean);
+  if (!columns.length) {
+    throw invalidEliteClientDatabaseExport();
+  }
+  const columnKeys = columns.map((col) => col.toLowerCase());
+  if (!columnKeys.includes('name') && !columnKeys.includes('client id')) {
+    throw invalidEliteClientDatabaseExport();
+  }
+  for (const row of data.rows) {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) {
+      throw invalidEliteClientDatabaseExport();
+    }
+  }
+  return eliteClientDatabaseExportPayload({
+    sheet: data.sheet,
+    columns,
+    rows: data.rows
+  });
+}
+
 registerEliteTasksRoutes(app, {
   readClientFull: readEliteClientFull,
   writeClientFull: writeEliteClientFull,
@@ -7376,6 +7426,36 @@ app.get('/api/elite-invoices/client-full', (req, res) => {
   } catch (err) {
     console.error('[EliteInvoices] GET client-full error:', err);
     res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/elite-invoices/client-full/export', (req, res) => {
+  try {
+    const payload = eliteClientDatabaseExportPayload(readEliteClientFull());
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="elite-client-database.json"');
+    res.set('Cache-Control', 'no-store');
+    return res.send(JSON.stringify(payload, null, 2));
+  } catch (err) {
+    console.error('[EliteInvoices] GET client-full export error:', err);
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/elite-invoices/client-full/import', (req, res) => {
+  try {
+    const incoming = parseEliteClientDatabaseImport(req.body);
+    const saved = writeEliteClientFull(incoming);
+    return res.json({
+      ...saved,
+      photoCounts: clientPhotoCounts(eliteInvoicesDataDir)
+    });
+  } catch (err) {
+    if (err.status === 400) {
+      return res.status(400).json({ error: err.message });
+    }
+    console.error('[EliteInvoices] POST client-full import error:', err);
+    return res.status(500).json({ error: err.message });
   }
 });
 

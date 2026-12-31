@@ -1562,6 +1562,11 @@
         <div>
           <h2>Full Client List</h2>
         </div>
+        <div class="section-actions">
+          <button type="button" class="btn-secondary" id="exportClientDatabaseBtn">Export</button>
+          <button type="button" class="btn-secondary" id="importClientDatabaseBtn">Import</button>
+          <input type="file" id="importClientDatabaseFile" accept="application/json,.json" class="hidden">
+        </div>
       </div>
       <div class="table-wrap">
         <table id="clientFullTable">
@@ -1809,6 +1814,9 @@
       const clientFullSearchMeta = document.getElementById('clientFullSearchMeta');
       const clientFullHead = document.getElementById('clientFullHead');
       const clientFullRows = document.getElementById('clientFullRows');
+      const exportClientDatabaseBtn = document.getElementById('exportClientDatabaseBtn');
+      const importClientDatabaseBtn = document.getElementById('importClientDatabaseBtn');
+      const importClientDatabaseFile = document.getElementById('importClientDatabaseFile');
       const clientPhotosModal = document.getElementById('clientPhotosModal');
       const clientPhotosTitle = document.getElementById('clientPhotosTitle');
       const clientPhotosSubtitle = document.getElementById('clientPhotosSubtitle');
@@ -2661,6 +2669,11 @@
         }
         if (!res.ok) throw new Error('Failed to load Client Database');
         const data = await res.json();
+        applyClientFullPayload(data);
+        setStatus('');
+      }
+
+      function applyClientFullPayload(data) {
         clientFull = {
           sheet: data.sheet || 'Client List NEW',
           columns: Array.isArray(data.columns) ? data.columns : [],
@@ -2670,7 +2683,87 @@
         clientFullLoaded = true;
         clientFullEditingIndex = null;
         renderClientFullRows();
-        setStatus('');
+      }
+
+      async function exportClientDatabase() {
+        exportClientDatabaseBtn.disabled = true;
+        try {
+          const res = await apiFetch('/api/elite-invoices/client-full/export');
+          if (res.status === 401) {
+            sessionStorage.removeItem(AUTH_KEY);
+            showLogin('Session expired. Enter password again.');
+            return;
+          }
+          if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            throw new Error(data.error || 'Export failed');
+          }
+          const blob = await res.blob();
+          const objectUrl = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = objectUrl;
+          a.download = 'elite-client-database.json';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(objectUrl);
+          setStatus('Client Database exported.');
+          window.setTimeout(() => setStatus(''), 1800);
+        } catch (err) {
+          setStatus(err.message || 'Export failed', true);
+        } finally {
+          exportClientDatabaseBtn.disabled = false;
+        }
+      }
+
+      function isClientDatabaseExport(parsed) {
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false;
+        if (!Array.isArray(parsed.columns) || !Array.isArray(parsed.rows)) return false;
+        const columns = parsed.columns.map((col) => String(col || '').trim()).filter(Boolean);
+        if (!columns.length) return false;
+        const keys = columns.map((col) => col.toLowerCase());
+        if (!keys.includes('name') && !keys.includes('client id')) return false;
+        return parsed.rows.every((row) => row && typeof row === 'object' && !Array.isArray(row));
+      }
+
+      async function importClientDatabaseFromFile(file) {
+        if (!file) return;
+        importClientDatabaseBtn.disabled = true;
+        try {
+          const text = await file.text();
+          let parsed;
+          try {
+            parsed = JSON.parse(text);
+          } catch (_) {
+            throw new Error('File is not a valid client database export.');
+          }
+          if (!isClientDatabaseExport(parsed)) {
+            throw new Error('File is not a valid client database export.');
+          }
+          if (!window.confirm('Replace the current client database with this file?')) {
+            return;
+          }
+          const res = await apiFetch('/api/elite-invoices/client-full/import', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(parsed)
+          });
+          if (res.status === 401) {
+            sessionStorage.removeItem(AUTH_KEY);
+            showLogin('Session expired. Enter password again.');
+            return;
+          }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || 'File is not a valid client database export.');
+          applyClientFullPayload(data);
+          setStatus('Client Database imported.');
+          window.setTimeout(() => setStatus(''), 1800);
+        } catch (err) {
+          setStatus(err.message || 'Import failed', true);
+        } finally {
+          importClientDatabaseBtn.disabled = false;
+          importClientDatabaseFile.value = '';
+        }
       }
 
       function clientMatchesSearch(client, query) {
@@ -3899,6 +3992,17 @@
         if (btn) deleteClient(btn.closest('tr').dataset.id, btn);
       });
       saveInvoiceClientsBtn.addEventListener('click', () => saveInvoiceClients(saveInvoiceClientsBtn));
+      exportClientDatabaseBtn.addEventListener('click', () => {
+        exportClientDatabase().catch((err) => setStatus(err.message || 'Export failed', true));
+      });
+      importClientDatabaseBtn.addEventListener('click', () => {
+        importClientDatabaseFile.value = '';
+        importClientDatabaseFile.click();
+      });
+      importClientDatabaseFile.addEventListener('change', () => {
+        const file = importClientDatabaseFile.files && importClientDatabaseFile.files[0];
+        importClientDatabaseFromFile(file);
+      });
 
       invoiceRowsEl.addEventListener('click', (event) => {
         const row = event.target.closest('tr[data-id]');
