@@ -7504,6 +7504,10 @@ app.get(['/elite-management', '/elite-invoices'], (req, res) => {
   eliteInvoicesNoIndexHeaders(res);
   res.redirect(301, '/Elite-Management');
 });
+app.get(['/elite-invoices.html', '/Elite-Invoices.html', '/elite-management.html'], (req, res) => {
+  eliteInvoicesNoIndexHeaders(res);
+  res.redirect(301, '/Elite-Management');
+});
 app.get(['/Elite-Management/sign/:token', '/Elite-Invoices/sign/:token'], (req, res) => {
   eliteInvoicesNoIndexHeaders(res);
   const p = path.join(__dirname, 'public', 'elite-sign.html');

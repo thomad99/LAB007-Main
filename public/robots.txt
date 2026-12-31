@@ -9,8 +9,11 @@ Disallow: /Elite-Invoices
 Disallow: /elite-invoices
 Disallow: /Elite-Management
 Disallow: /elite-management
+Disallow: /elite-invoices.html
+Disallow: /Elite-Invoices.html
 Disallow: /api/elite-invoices
 Disallow: /api/elite-invoices/
+Disallow: /api/elite-invoices/profit-loss
 Disallow: /Elite-TaskMgmt
 Disallow: /elite-taskmgmt
 Disallow: /elite-tasks.html
