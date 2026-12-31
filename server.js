@@ -22,7 +22,11 @@ const { registerTrade007Routes } = require('./lib/trade007');
 const { registerSmartHoursRoutes } = require('./lib/smarthoursRoutes');
 const { registerDesignStudioRoutes } = require('./lib/designStudioRoutes');
 const { registerEliteTasksRoutes } = require('./lib/eliteTasksRoutes');
-const { presentManagementProperty } = require('./lib/eliteTasks');
+const {
+  presentManagementProperty,
+  expectedPassword: eliteTasksExpectedPassword,
+  passwordsMatch: eliteTasksPasswordsMatch
+} = require('./lib/eliteTasks');
 const {
   eliteInvoicesDataPath,
   eliteInvoicesHistoryPath,
@@ -7405,6 +7409,24 @@ function eliteInvoicesPasswordFromRequest(req) {
   return '';
 }
 
+function eliteDocumentDownloadPath(p) {
+  return p === '/insurance/document' || p === '/documents/bond';
+}
+
+function eliteTasksManagerPasswordFromRequest(req) {
+  const header = String(req.get('x-elite-tasks-password') || '').trim();
+  if (header) return header;
+  const auth = String(req.get('authorization') || '').trim();
+  if (auth.toLowerCase().startsWith('bearer ')) return auth.slice(7).trim();
+  return '';
+}
+
+function eliteTasksManagerAuthorized(req) {
+  const expected = eliteTasksExpectedPassword();
+  if (!expected) return false;
+  return eliteTasksPasswordsMatch(eliteTasksManagerPasswordFromRequest(req), expected);
+}
+
 function requireEliteInvoicesAuth(req, res, next) {
   eliteInvoicesNoIndexHeaders(res);
   // Login is public (also registered before this middleware).
@@ -7414,12 +7436,15 @@ function requireEliteInvoicesAuth(req, res, next) {
   if (/^\/contracts\/sign\//.test(p)) return next();
   // Public cleaner-agreement signing links.
   if (/^\/cleaner-agreements\/sign\//.test(p)) return next();
-  if (!eliteInvoicesAuthRequired()) return next();
 
   const given = eliteInvoicesPasswordFromRequest(req);
   if (given && eliteInvoicesPasswordMatches(given)) {
     return next();
   }
+  if (eliteDocumentDownloadPath(p) && eliteTasksManagerAuthorized(req)) {
+    return next();
+  }
+  if (!eliteInvoicesAuthRequired()) return next();
 
   return res.status(401).json({ error: 'Authentication required' });
 }

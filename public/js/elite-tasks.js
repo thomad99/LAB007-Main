@@ -483,6 +483,7 @@
     else if (state.screen === 'owners' && MODE === 'manager') renderOwners();
     else if (state.screen === 'reports' && MODE === 'manager') renderReports();
     else if (state.screen === 'invoices' && MODE === 'manager') renderInvoices();
+    else if (state.screen === 'documents' && MODE === 'manager') renderDocuments();
     else renderWeek();
   }
 
@@ -495,7 +496,7 @@
       menuOpen = false;
       return;
     }
-    const main = [['week', 'Tasks'], ['properties', 'Properties'], ['staff', 'Staff'], ['owners', 'Owners'], ['reports', 'Reports'], ['invoices', 'Invoices']];
+    const main = [['week', 'Tasks'], ['properties', 'Properties'], ['staff', 'Staff'], ['owners', 'Owners'], ['reports', 'Reports'], ['invoices', 'Invoices'], ['documents', 'Documents']];
     const button = ([id, label]) => `<button type="button" data-action="screen" data-screen="${id}" class="${state.screen === id ? 'on' : ''}">${label}</button>`;
     tabs.innerHTML = main.map(button).join('');
     const handle = `<button type="button" class="bottom-handle" data-action="toggle-menu" aria-expanded="${menuOpen ? 'true' : 'false'}" aria-label="${menuOpen ? 'Close menu' : 'Open menu'}"><span></span></button>`;
@@ -2255,6 +2256,50 @@
     URL.revokeObjectURL(url);
   }
 
+  function renderDocuments() {
+    view.innerHTML = `<div class="doc-downloads">
+      <button type="button" class="btn primary" data-action="download-insurance">Insurance</button>
+      <button type="button" class="btn primary" data-action="download-bond">Bond</button>
+    </div>`;
+  }
+
+  async function downloadDocument(url, filename) {
+    const headers = {};
+    if (state.password) headers['x-elite-tasks-password'] = state.password;
+    let response;
+    try {
+      response = await fetch(url, { headers, cache: 'no-store' });
+    } catch {
+      const err = new Error('Can’t reach the server.');
+      err.status = 0;
+      throw err;
+    }
+    if (response.status === 401) {
+      localStorage.removeItem(PASS_KEY);
+      state.password = '';
+      const data = await response.json().catch(() => ({}));
+      showLogin(data.error || 'Sign in again.');
+      const err = new Error(data.error || 'Not signed in');
+      err.status = 401;
+      throw err;
+    }
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      const err = new Error(data.error || 'Could not download the document.');
+      err.status = response.status;
+      throw err;
+    }
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(objectUrl);
+  }
+
   function renderReports() {
     if (!state.report) {
       view.innerHTML = '<p class="hint">Loading report…</p>';
@@ -2910,6 +2955,14 @@
     }
     if (action === 'export-calendar') {
       guard(() => downloadCsv('/api/elite-tasks/export/calendar.csv', 'elite-calendar.csv'));
+      return;
+    }
+    if (action === 'download-insurance') {
+      guard(() => downloadDocument('/api/elite-invoices/insurance/document', 'Elite_Cleaning_Certificate_of_Liability_Insurance.pdf'));
+      return;
+    }
+    if (action === 'download-bond') {
+      guard(() => downloadDocument('/api/elite-invoices/documents/bond', 'ColonialBond.pdf'));
       return;
     }
     if (action === 'payment') {
