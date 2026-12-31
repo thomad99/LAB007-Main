@@ -893,7 +893,7 @@ async function testHttp() {
     assert.strictEqual(week.role, 'manager');
     assert.ok(week.properties.some((item) => item.name === 'Tracy' && item.propertyName === '#85' && item.doorCode === '1111' && item.address === 'Siesta Key'));
     assert.ok(!JSON.stringify(week.properties).match(/Price per Visit|"Pay"/));
-    assert.ok(!JSON.stringify(week.properties).match(/billToName|depositName|invoiceCode|nextInv/));
+    assert.ok(!JSON.stringify(week.properties).match(/billToName|depositName|invoiceCode|nextInv|billingTotal/));
     const sarah = week.staff.find((person) => person.name === 'Sarah');
     const jill = week.staff.find((person) => person.name === 'Jill');
     assert.deepStrictEqual(week.staff.map((person) => person.name), ['Petra', 'Sarah', 'Jill', 'Kylie']);
@@ -1059,6 +1059,7 @@ async function testHttp() {
     assert.strictEqual(savedProperty.depositName, undefined);
     assert.strictEqual(savedProperty.invoiceCode, undefined);
     assert.strictEqual(savedProperty.nextInv, undefined);
+    assert.strictEqual(savedProperty.billingTotal, undefined);
     assert.strictEqual(seen.properties.find((item) => item.id === property.id).invoice, false);
     const invoiceRes = await fetch(`${base}/api/elite-tasks/properties/${property.id}`, {
       method: 'PUT',

@@ -1713,12 +1713,11 @@
               <th class="sortable" data-sort="phone">Phone <span class="sort-ind" aria-hidden="true"></span></th>
               <th class="sortable" data-sort="doorCode">Door code <span class="sort-ind" aria-hidden="true"></span></th>
               <th class="sortable" data-sort="cleanerPay">Payment <span class="sort-ind" aria-hidden="true"></span></th>
+              <th class="sortable" data-sort="billingTotal">Billing Total <span class="sort-ind" aria-hidden="true"></span></th>
               <th class="sortable" data-sort="invoice">Invoice <span class="sort-ind" aria-hidden="true"></span></th>
               <th class="sortable" data-sort="ownerName">Owner <span class="sort-ind" aria-hidden="true"></span></th>
               <th class="sortable" data-sort="frequency">Frequency <span class="sort-ind" aria-hidden="true"></span></th>
-              <th class="sortable" data-sort="cleaner">Cleaner <span class="sort-ind" aria-hidden="true"></span></th>
               <th class="sortable" data-sort="notes">Notes <span class="sort-ind" aria-hidden="true"></span></th>
-              <th class="sortable" data-sort="createdAt">Created <span class="sort-ind" aria-hidden="true"></span></th>
               <th class="sortable" data-sort="billToName">Bill to Name <span class="sort-ind" aria-hidden="true"></span></th>
               <th class="sortable" data-sort="email">Email <span class="sort-ind" aria-hidden="true"></span></th>
               <th class="sortable" data-sort="depositName">Deposit Name <span class="sort-ind" aria-hidden="true"></span></th>
@@ -2354,7 +2353,7 @@
       const propertySaveChains = new Map();
       let propertySavesInFlight = 0;
       let propertiesAutosaveHideTimer = null;
-      const PROPERTY_FIELDS = ['billToName', 'email', 'depositName', 'invoiceCode', 'nextInv'];
+      const PROPERTY_FIELDS = ['billToName', 'email', 'depositName', 'invoiceCode', 'nextInv', 'billingTotal'];
       const propertiesTableHead = document.querySelector('#propertiesTable thead');
 
       function propertyReadOnly(value) {
@@ -2364,19 +2363,10 @@
           : `<span class="property-ro is-empty">—</span>`;
       }
 
-      function propertyCreatedLabel(value) {
-        const raw = String(value || '').trim();
-        if (!raw) return '';
-        const date = new Date(raw);
-        if (Number.isNaN(date.getTime())) return raw;
-        return date.toLocaleDateString('en-US', { timeZone: 'America/New_York' });
-      }
-
       function propertySortValue(property, key) {
         if (key === 'propertyName') return String(property.propertyName || property.name || '');
         if (key === 'invoice') return property.invoice === true ? 'On' : 'Off';
         if (key === 'nextInv') return Number(property.nextInv || 0);
-        if (key === 'createdAt') return String(property.createdAt || '');
         return String(property[key] || '');
       }
 
@@ -2424,12 +2414,11 @@
           property.phone,
           property.doorCode,
           property.cleanerPay,
+          property.billingTotal,
           property.invoice === true ? 'On' : 'Off',
           property.ownerName,
           property.frequency,
-          property.cleaner,
           property.notes,
-          property.createdAt,
           property.billToName,
           property.email,
           property.depositName,
@@ -2451,7 +2440,7 @@
             : (managementProperties.length ? String(managementProperties.length) : '');
         }
         if (!visible.length) {
-          propertyRowsEl.innerHTML = `<tr><td colspan="16" class="empty">${propertySearchQuery.trim() ? 'No properties match your search.' : 'No properties yet.'}</td></tr>`;
+          propertyRowsEl.innerHTML = `<tr><td colspan="15" class="empty">${propertySearchQuery.trim() ? 'No properties match your search.' : 'No properties yet.'}</td></tr>`;
           return;
         }
         propertyRowsEl.innerHTML = visible.map((property) => {
@@ -2463,12 +2452,11 @@
             <td data-label="Phone">${propertyReadOnly(property.phone)}</td>
             <td data-label="Door code">${propertyReadOnly(property.doorCode)}</td>
             <td data-label="Payment">${propertyReadOnly(property.cleanerPay)}</td>
+            <td data-label="Billing Total"><input type="text" data-field="billingTotal" maxlength="40" inputmode="decimal" value="${escapeHtml(property.billingTotal || '')}" aria-label="Billing Total"></td>
             <td data-label="Invoice">${propertyReadOnly(property.invoice === true ? 'On' : 'Off')}</td>
             <td data-label="Owner">${propertyReadOnly(property.ownerName)}</td>
             <td data-label="Frequency">${propertyReadOnly(property.frequency)}</td>
-            <td data-label="Cleaner">${propertyReadOnly(property.cleaner)}</td>
             <td data-label="Notes">${propertyReadOnly(property.notes)}</td>
-            <td data-label="Created">${propertyReadOnly(propertyCreatedLabel(property.createdAt))}</td>
             <td data-label="Bill to Name"><input type="text" data-field="billToName" maxlength="160" value="${escapeHtml(property.billToName || '')}" aria-label="Bill to Name"></td>
             <td data-label="Email"><input type="email" data-field="email" maxlength="120" value="${escapeHtml(property.email || '')}" aria-label="Email"></td>
             <td data-label="Deposit Name"><input type="text" data-field="depositName" maxlength="120" value="${escapeHtml(property.depositName || '')}" aria-label="Deposit Name"></td>
@@ -2516,7 +2504,8 @@
           email: String(row.querySelector('[data-field="email"]').value || '').trim().toLowerCase(),
           depositName: String(row.querySelector('[data-field="depositName"]').value || '').trim(),
           invoiceCode: String(row.querySelector('[data-field="invoiceCode"]').value || '').trim(),
-          nextInv: Math.max(0, Math.min(9999, parseInt(row.querySelector('[data-field="nextInv"]').value, 10) || 0))
+          nextInv: Math.max(0, Math.min(9999, parseInt(row.querySelector('[data-field="nextInv"]').value, 10) || 0)),
+          billingTotal: String(row.querySelector('[data-field="billingTotal"]').value || '').trim()
         };
       }
 
