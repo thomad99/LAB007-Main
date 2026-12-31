@@ -408,6 +408,84 @@
       outline: none;
       border-color: var(--gold);
     }
+    #propertiesTable {
+      table-layout: fixed;
+      min-width: 1180px;
+    }
+    #propertiesTable th,
+    #propertiesTable td {
+      padding: 8px 5px;
+      font-size: .82rem;
+      vertical-align: middle;
+    }
+    #propertiesTable th:nth-child(1) { width: 16%; }
+    #propertiesTable th:nth-child(2) { width: 20%; }
+    #propertiesTable th:nth-child(3) { width: 14%; }
+    #propertiesTable th:nth-child(4) { width: 16%; }
+    #propertiesTable th:nth-child(5) { width: 14%; }
+    #propertiesTable th:nth-child(6) { width: 10%; }
+    #propertiesTable th:nth-child(7) { width: 10%; }
+    #propertiesTable input {
+      width: 100%;
+      min-height: 38px;
+      padding: 6px 8px;
+      margin: 0;
+      border-radius: 6px;
+      border: 1px solid rgba(215, 173, 75, .25);
+      background: #0d0d0d;
+      color: var(--text);
+      font: inherit;
+      font-size: .82rem;
+      box-sizing: border-box;
+    }
+    #propertiesTable input:focus {
+      outline: none;
+      border-color: var(--gold);
+    }
+    #propertiesTable input.just-saved {
+      border-color: rgba(111, 211, 148, .8) !important;
+      box-shadow: 0 0 0 2px rgba(111, 211, 148, .18);
+    }
+    #propertiesTable input.save-error { border-color: rgba(255, 140, 140, .75) !important; }
+    #propertiesTable .property-name {
+      font-weight: 700;
+      color: var(--cream);
+    }
+    #propertiesTable .property-meta {
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: .75rem;
+      white-space: pre-wrap;
+    }
+    @media (max-width: 700px) {
+      #propertiesTable {
+        min-width: 0;
+        table-layout: auto;
+      }
+      #propertiesTable thead { display: none; }
+      #propertiesTable,
+      #propertiesTable tbody,
+      #propertiesTable tr,
+      #propertiesTable td {
+        display: block;
+        width: 100%;
+      }
+      #propertiesTable tr {
+        padding: 12px 10px 8px;
+        border-bottom: 1px solid var(--line);
+      }
+      #propertiesTable td { padding: 4px 4px 8px; }
+      #propertiesTable td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 4px;
+        color: var(--soft-gold);
+        font-size: .72rem;
+        font-weight: 700;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+      }
+    }
     #invoiceClientsTable .icon-btn { width: 34px; height: 34px; padding: 0; }
     #clientsTable .actions {
       display: flex;
@@ -1470,6 +1548,7 @@
     <nav class="tab-bar" role="tablist" aria-label="Elite Management sections">
       <button type="button" class="tab active" role="tab" aria-selected="true" aria-controls="clientsPanel" id="clientsTab">Create Invoices</button>
       <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="clientFullPanel" id="clientFullTab">Client Database</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="propertiesPanel" id="propertiesTab">Properties</button>
       <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="invoicesPanel" id="invoicesTab">View Invoices</button>
       <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="bankPanel" id="bankTab">Bank Deposits</button>
       <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="weeklyPanel" id="weeklyTab">Billing Totals</button>
@@ -1580,6 +1659,38 @@
         Use <strong>Images</strong> (right column) to view or upload property photos from phone or PC.
         Use <strong>Edit</strong> to change any field, then <strong>Save</strong>. Data is private, password protected, and not indexed by search engines.
       </p>
+    </section>
+
+    <section class="panel-section" id="propertiesPanel">
+      <div class="client-search">
+        <label for="propertySearch">Find Property</label>
+        <input
+          type="search"
+          id="propertySearch"
+          placeholder="Search property, address, bill to, email, deposit, invoice code..."
+          autocomplete="off"
+        >
+        <div class="client-search-row">
+          <p class="client-search-meta" id="propertySearchMeta"></p>
+          <span class="autosave-state" id="propertiesAutosaveState" role="status" aria-live="polite"></span>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="propertiesTable">
+          <thead>
+            <tr>
+              <th>Property</th>
+              <th>Address</th>
+              <th>Bill to Name</th>
+              <th>Email</th>
+              <th>Deposit Name</th>
+              <th>Invoice Code</th>
+              <th>Next Inv</th>
+            </tr>
+          </thead>
+          <tbody id="propertyRows"></tbody>
+        </table>
+      </div>
     </section>
 
     <section class="panel-section" id="invoicesPanel">
@@ -1795,13 +1906,21 @@
       const weeklyTab = document.getElementById('weeklyTab');
       const agreementsTab = document.getElementById('agreementsTab');
       const documentsTab = document.getElementById('documentsTab');
+      const propertiesTab = document.getElementById('propertiesTab');
       const clientsPanel = document.getElementById('clientsPanel');
       const clientFullPanel = document.getElementById('clientFullPanel');
+      const propertiesPanel = document.getElementById('propertiesPanel');
       const invoicesPanel = document.getElementById('invoicesPanel');
       const bankPanel = document.getElementById('bankPanel');
       const weeklyPanel = document.getElementById('weeklyPanel');
       const agreementsPanel = document.getElementById('agreementsPanel');
       const documentsPanel = document.getElementById('documentsPanel');
+      const propertySearch = document.getElementById('propertySearch');
+      const propertySearchMeta = document.getElementById('propertySearchMeta');
+      const propertyRowsEl = document.getElementById('propertyRows');
+      const propertiesAutosaveStateEl = document.getElementById('propertiesAutosaveState');
+      let managementProperties = [];
+      let propertySearchQuery = '';
       const filterClient = document.getElementById('filterClient');
       const filterPaid = document.getElementById('filterPaid');
       const filterSearch = document.getElementById('filterSearch');
@@ -2064,6 +2183,7 @@
       function showPanel(name) {
         const isClients = name === 'clients';
         const isClientFull = name === 'clientfull';
+        const isProperties = name === 'properties';
         const isInvoices = name === 'invoices';
         const isBank = name === 'bank';
         const isWeekly = name === 'weekly';
@@ -2071,6 +2191,7 @@
         const isDocuments = name === 'documents';
         clientsPanel.classList.toggle('active', isClients);
         clientFullPanel.classList.toggle('active', isClientFull);
+        propertiesPanel.classList.toggle('active', isProperties);
         invoicesPanel.classList.toggle('active', isInvoices);
         bankPanel.classList.toggle('active', isBank);
         weeklyPanel.classList.toggle('active', isWeekly);
@@ -2078,12 +2199,13 @@
         documentsPanel.classList.toggle('active', isDocuments);
         clientsTab.classList.toggle('active', isClients);
         clientFullTab.classList.toggle('active', isClientFull);
+        propertiesTab.classList.toggle('active', isProperties);
         invoicesTab.classList.toggle('active', isInvoices);
         bankTab.classList.toggle('active', isBank);
         weeklyTab.classList.toggle('active', isWeekly);
         agreementsTab.classList.toggle('active', isAgreements);
         documentsTab.classList.toggle('active', isDocuments);
-        [clientsTab, clientFullTab, invoicesTab, bankTab, weeklyTab, agreementsTab, documentsTab].forEach((tab) => {
+        [clientsTab, clientFullTab, propertiesTab, invoicesTab, bankTab, weeklyTab, agreementsTab, documentsTab].forEach((tab) => {
           const selected = tab.classList.contains('active');
           tab.setAttribute('aria-selected', selected ? 'true' : 'false');
           if (selected && tab.parentElement.scrollWidth > tab.parentElement.clientWidth) {
@@ -2098,6 +2220,9 @@
         if (isClientFull) {
           renderInvoiceClientRows();
           loadClientFull().catch((err) => setStatus(err.message, true));
+        }
+        if (isProperties) {
+          loadManagementProperties().catch((err) => setStatus(err.message, true));
         }
         if (isWeekly) {
           weekCursor = normalizeDashCursor(easternLocalDate());
@@ -2182,6 +2307,170 @@
           client[key] = raw.trim();
         }
         invoiceClientsDirty = true;
+      }
+
+      const PROPERTY_AUTOSAVE_DELAY_MS = 900;
+      const propertyAutosaveTimers = new Map();
+      const propertySaveChains = new Map();
+      let propertySavesInFlight = 0;
+      let propertiesAutosaveHideTimer = null;
+      const PROPERTY_FIELDS = ['billToName', 'email', 'depositName', 'invoiceCode', 'nextInv'];
+
+      function propertyMatchesSearch(property, query) {
+        const q = String(query || '').trim().toLowerCase();
+        if (!q) return true;
+        return [
+          property.propertyName,
+          property.name,
+          property.address,
+          property.doorCode,
+          property.billToName,
+          property.email,
+          property.depositName,
+          property.invoiceCode,
+          property.nextInv
+        ].join(' ').toLowerCase().includes(q);
+      }
+
+      function renderManagementProperties() {
+        if (!propertyRowsEl) return;
+        const visible = managementProperties.filter((property) => propertyMatchesSearch(property, propertySearchQuery));
+        if (propertySearchMeta) {
+          propertySearchMeta.textContent = propertySearchQuery.trim()
+            ? `${visible.length} of ${managementProperties.length}`
+            : (managementProperties.length ? String(managementProperties.length) : '');
+        }
+        if (!visible.length) {
+          propertyRowsEl.innerHTML = `<tr><td colspan="7" class="empty">${propertySearchQuery.trim() ? 'No properties match your search.' : 'No properties yet.'}</td></tr>`;
+          return;
+        }
+        propertyRowsEl.innerHTML = visible.map((property) => {
+          const name = property.propertyName || property.name || 'Property';
+          const door = property.doorCode ? `Door code ${property.doorCode}` : '';
+          return `
+          <tr data-id="${escapeHtml(property.id)}">
+            <td>
+              <div class="property-name">${escapeHtml(name)}</div>
+              ${door ? `<div class="property-meta">${escapeHtml(door)}</div>` : ''}
+            </td>
+            <td>${property.address ? `<div class="property-meta">${escapeHtml(property.address)}</div>` : ''}</td>
+            <td data-label="Bill to Name"><input type="text" data-field="billToName" maxlength="160" value="${escapeHtml(property.billToName || '')}" aria-label="Bill to Name"></td>
+            <td data-label="Email"><input type="email" data-field="email" maxlength="120" value="${escapeHtml(property.email || '')}" aria-label="Email"></td>
+            <td data-label="Deposit Name"><input type="text" data-field="depositName" maxlength="120" value="${escapeHtml(property.depositName || '')}" aria-label="Deposit Name"></td>
+            <td data-label="Invoice Code"><input type="text" data-field="invoiceCode" maxlength="40" value="${escapeHtml(property.invoiceCode || '')}" aria-label="Invoice Code"></td>
+            <td data-label="Next Inv"><input type="number" min="0" max="9999" step="1" data-field="nextInv" value="${Number(property.nextInv || 0)}" aria-label="Next Inv"></td>
+          </tr>`;
+        }).join('');
+      }
+
+      async function loadManagementProperties() {
+        const res = await apiFetch('/api/elite-invoices/properties');
+        if (res.status === 401) {
+          sessionStorage.removeItem(AUTH_KEY);
+          showLogin('Session expired. Enter password again.');
+          return;
+        }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not load properties.');
+        managementProperties = Array.isArray(data.properties) ? data.properties : [];
+        renderManagementProperties();
+      }
+
+      function showPropertiesAutosaveState(state, message, retry) {
+        if (!propertiesAutosaveStateEl) return;
+        window.clearTimeout(propertiesAutosaveHideTimer);
+        propertiesAutosaveStateEl.className = `autosave-state is-visible is-${state}`;
+        propertiesAutosaveStateEl.textContent = message;
+        if (retry) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = 'Retry';
+          btn.addEventListener('click', retry);
+          propertiesAutosaveStateEl.append(' ', btn);
+        }
+        if (state === 'saved') {
+          propertiesAutosaveHideTimer = window.setTimeout(() => {
+            propertiesAutosaveStateEl.classList.remove('is-visible');
+          }, 2500);
+        }
+      }
+
+      function propertyRowValues(row) {
+        return {
+          billToName: String(row.querySelector('[data-field="billToName"]').value || '').trim(),
+          email: String(row.querySelector('[data-field="email"]').value || '').trim().toLowerCase(),
+          depositName: String(row.querySelector('[data-field="depositName"]').value || '').trim(),
+          invoiceCode: String(row.querySelector('[data-field="invoiceCode"]').value || '').trim(),
+          nextInv: Math.max(0, Math.min(9999, parseInt(row.querySelector('[data-field="nextInv"]').value, 10) || 0))
+        };
+      }
+
+      function propertyFieldsMatch(property, values) {
+        return PROPERTY_FIELDS.every((key) => {
+          if (key === 'nextInv') return Number(property.nextInv || 0) === Number(values.nextInv || 0);
+          return String(property[key] || '') === String(values[key] || '');
+        });
+      }
+
+      function schedulePropertyAutosave(input) {
+        const propertyId = input.closest('tr[data-id]')?.dataset.id;
+        if (!propertyId) return;
+        window.clearTimeout(propertyAutosaveTimers.get(propertyId));
+        propertyAutosaveTimers.set(propertyId, window.setTimeout(() => flushPropertyAutosave(propertyId), PROPERTY_AUTOSAVE_DELAY_MS));
+      }
+
+      function flushPropertyAutosave(propertyId) {
+        if (!propertyId) return;
+        window.clearTimeout(propertyAutosaveTimers.get(propertyId));
+        propertyAutosaveTimers.delete(propertyId);
+        const previous = propertySaveChains.get(propertyId) || Promise.resolve();
+        const next = previous.then(() => saveManagementProperty(propertyId));
+        propertySaveChains.set(propertyId, next);
+        next.finally(() => {
+          if (propertySaveChains.get(propertyId) === next) propertySaveChains.delete(propertyId);
+        });
+      }
+
+      async function saveManagementProperty(propertyId) {
+        const property = managementProperties.find((item) => item.id === propertyId);
+        const row = propertyRowsEl && propertyRowsEl.querySelector(`tr[data-id="${CSS.escape(propertyId)}"]`);
+        if (!property || !row) return;
+        const values = propertyRowValues(row);
+        if (propertyFieldsMatch(property, values) && !row.querySelector('.save-error')) return;
+        propertySavesInFlight += 1;
+        showPropertiesAutosaveState('saving', 'Saving…');
+        try {
+          const res = await apiFetch(`/api/elite-invoices/properties/${encodeURIComponent(propertyId)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(values)
+          });
+          if (res.status === 401) {
+            sessionStorage.removeItem(AUTH_KEY);
+            showLogin('Session expired. Enter password again.');
+            return;
+          }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || 'Save failed');
+          const saved = data.property || values;
+          PROPERTY_FIELDS.forEach((key) => {
+            property[key] = saved[key];
+          });
+          row.querySelectorAll('input').forEach((input) => {
+            input.classList.remove('save-error');
+            input.classList.add('just-saved');
+            window.clearTimeout(input._savedFlash);
+            input._savedFlash = window.setTimeout(() => input.classList.remove('just-saved'), 1200);
+          });
+          if (propertySavesInFlight === 1) {
+            showPropertiesAutosaveState('saved', `Saved ${property.propertyName || property.name || 'property'}`);
+          }
+        } catch (err) {
+          row.querySelectorAll('input').forEach((input) => input.classList.add('save-error'));
+          showPropertiesAutosaveState('error', err.message || 'Save failed', () => flushPropertyAutosave(propertyId));
+        } finally {
+          propertySavesInFlight = Math.max(0, propertySavesInFlight - 1);
+        }
       }
 
       async function saveInvoiceClients(button) {
@@ -4286,6 +4575,35 @@
 
       clientsTab.addEventListener('click', () => showPanel('clients'));
       clientFullTab.addEventListener('click', () => showPanel('clientfull'));
+      propertiesTab.addEventListener('click', () => showPanel('properties'));
+      if (propertySearch) {
+        propertySearch.addEventListener('input', () => {
+          if (propertyRowsEl) {
+            Array.from(propertyRowsEl.querySelectorAll('tr[data-id]')).forEach((row) => {
+              const property = managementProperties.find((item) => item.id === row.dataset.id);
+              if (!property) return;
+              Object.assign(property, propertyRowValues(row));
+            });
+          }
+          propertySearchQuery = propertySearch.value;
+          renderManagementProperties();
+        });
+      }
+      if (propertyRowsEl) {
+        propertyRowsEl.addEventListener('input', (event) => {
+          if (event.target.matches('input[data-field]')) schedulePropertyAutosave(event.target);
+        });
+        propertyRowsEl.addEventListener('change', (event) => {
+          if (event.target.matches('input[data-field]')) {
+            flushPropertyAutosave(event.target.closest('tr[data-id]')?.dataset.id);
+          }
+        });
+        propertyRowsEl.addEventListener('focusout', (event) => {
+          if (event.target.matches('input[data-field]')) {
+            flushPropertyAutosave(event.target.closest('tr[data-id]')?.dataset.id);
+          }
+        });
+      }
       invoicesTab.addEventListener('click', () => showPanel('invoices'));
       bankTab.addEventListener('click', () => showPanel('bank'));
       weeklyTab.addEventListener('click', () => showPanel('weekly'));

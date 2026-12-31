@@ -893,6 +893,7 @@ async function testHttp() {
     assert.strictEqual(week.role, 'manager');
     assert.ok(week.properties.some((item) => item.name === 'Tracy' && item.propertyName === '#85' && item.doorCode === '1111' && item.address === 'Siesta Key'));
     assert.ok(!JSON.stringify(week.properties).match(/Price per Visit|"Pay"/));
+    assert.ok(!JSON.stringify(week.properties).match(/billToName|depositName|invoiceCode|nextInv/));
     const sarah = week.staff.find((person) => person.name === 'Sarah');
     const jill = week.staff.find((person) => person.name === 'Jill');
     assert.deepStrictEqual(week.staff.map((person) => person.name), ['Petra', 'Sarah', 'Jill', 'Kylie']);
@@ -1051,7 +1052,13 @@ async function testHttp() {
       body: JSON.stringify({ doorCode: '4321', notes: 'Lockbox on the left' })
     });
     assert.strictEqual(saveRes.status, 200);
-    assert.strictEqual((await saveRes.json()).property.invoice, false);
+    const savedProperty = (await saveRes.json()).property;
+    assert.strictEqual(savedProperty.invoice, false);
+    assert.strictEqual(savedProperty.billToName, undefined);
+    assert.strictEqual(savedProperty.email, undefined);
+    assert.strictEqual(savedProperty.depositName, undefined);
+    assert.strictEqual(savedProperty.invoiceCode, undefined);
+    assert.strictEqual(savedProperty.nextInv, undefined);
     assert.strictEqual(seen.properties.find((item) => item.id === property.id).invoice, false);
     const invoiceRes = await fetch(`${base}/api/elite-tasks/properties/${property.id}`, {
       method: 'PUT',

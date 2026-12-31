@@ -22,6 +22,7 @@ const { registerTrade007Routes } = require('./lib/trade007');
 const { registerSmartHoursRoutes } = require('./lib/smarthoursRoutes');
 const { registerDesignStudioRoutes } = require('./lib/designStudioRoutes');
 const { registerEliteTasksRoutes } = require('./lib/eliteTasksRoutes');
+const { presentManagementProperty } = require('./lib/eliteTasks');
 const {
   eliteInvoicesDataPath,
   eliteInvoicesHistoryPath,
@@ -7032,7 +7033,7 @@ function writeEliteClientDatabase(payload) {
   }
 }
 
-registerEliteTasksRoutes(app, {
+const eliteTasksApi = registerEliteTasksRoutes(app, {
   readClientFull: readEliteClientFull,
   writeClientFull: writeEliteClientFull,
   readClients: readEliteInvoiceClients,
@@ -7040,6 +7041,7 @@ registerEliteTasksRoutes(app, {
     ? (mail) => emailTransporter.sendMail({ from: process.env.SMTP_USER || 'noreply@lab007.ai', ...mail })
     : null
 });
+const eliteTasksStore = eliteTasksApi && eliteTasksApi.store;
 
 async function getEliteInvoicePdfBuffer(invoice) {
   const pdfPath = invoicePdfPath(eliteInvoicesPdfDir, invoice.invoiceNumber);
@@ -7463,6 +7465,31 @@ app.post('/api/clp-crm', (req, res) => {
   } catch (err) {
     console.error('[CleverCRM] POST error:', err);
     return res.status(500).json({ error: err.message, updatedAt: new Date().toISOString() });
+  }
+});
+
+app.get('/api/elite-invoices/properties', async (req, res) => {
+  try {
+    const list = await eliteTasksStore.listCustomers();
+    const properties = list
+      .map(presentManagementProperty)
+      .filter(Boolean)
+      .sort((a, b) => String(a.propertyName || a.name).localeCompare(String(b.propertyName || b.name), undefined, { numeric: true, sensitivity: 'base' }));
+    res.json({ ok: true, properties });
+  } catch (err) {
+    console.error('[EliteInvoices] GET properties error:', err);
+    res.status(500).json({ error: err.message || 'Could not load properties.' });
+  }
+});
+
+app.patch('/api/elite-invoices/properties/:id', async (req, res) => {
+  try {
+    const property = await eliteTasksStore.updateCustomerManagement(req.params.id, req.body || {});
+    res.json({ ok: true, property });
+  } catch (err) {
+    const status = err && err.status ? err.status : 500;
+    if (status >= 500) console.error('[EliteInvoices] PATCH property error:', err);
+    res.status(status).json({ error: err.message || 'Could not save that property.' });
   }
 });
 
