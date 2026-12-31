@@ -1008,6 +1008,20 @@
     }
     .bank-kpi strong { font-size: 1.25rem; }
     .bank-file { color: var(--text); font-size: .9rem; }
+    #profitLossPanel .pl-money { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    #profitLossPanel select {
+      min-width: 140px;
+      background: #0d0d0d;
+      color: var(--text);
+      border: 1px solid rgba(215, 173, 75, .25);
+      border-radius: 6px;
+      padding: 6px 8px;
+    }
+    #profitLossMonths { margin-bottom: 18px; }
+    #profitLossLines td.pl-desc { white-space: normal; }
+    @media (max-width: 700px) {
+      #profitLossMonths table, #profitLossLines table { min-width: 980px; }
+    }
     .bank-actions {
       display: flex;
       gap: 10px;
@@ -1625,6 +1639,7 @@
       <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="propertiesPanel" id="propertiesTab">Properties</button>
       <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="invoicesPanel" id="invoicesTab">View Invoices</button>
       <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="bankPanel" id="bankTab">Bank Deposits</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="profitLossPanel" id="profitLossTab">Profit and Loss</button>
       <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="weeklyPanel" id="weeklyTab">Billing Totals</button>
       <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="agreementsPanel" id="agreementsTab">Cleaner Agreements</button>
       <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="documentsPanel" id="documentsTab">Documents</button>
@@ -1875,6 +1890,53 @@
       <div id="bankReview"></div>
     </section>
 
+    <section class="panel-section" id="profitLossPanel">
+      <div class="filters">
+        <div>
+          <label for="profitLossFile">Bank statement</label>
+          <input class="bank-file" type="file" id="profitLossFile" accept=".csv,.pdf,text/csv,application/pdf">
+        </div>
+        <div>
+          <button type="button" class="btn" id="profitLossUploadBtn">Upload</button>
+        </div>
+      </div>
+      <div class="table-wrap" id="profitLossMonths">
+        <table>
+          <thead>
+            <tr>
+              <th>Month</th>
+              <th class="pl-money">Income</th>
+              <th class="pl-money">Expenses</th>
+              <th class="pl-money">Wages</th>
+              <th class="pl-money">Credit Card bill</th>
+              <th class="pl-money">Tax</th>
+              <th class="pl-money">Insurance</th>
+              <th class="pl-money">Car payment</th>
+              <th class="pl-money">Profit</th>
+            </tr>
+          </thead>
+          <tbody id="profitLossMonthRows">
+            <tr><td colspan="9" class="empty">No months yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="table-wrap" id="profitLossLines">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Description</th>
+              <th class="pl-money">Amount</th>
+              <th>Class</th>
+            </tr>
+          </thead>
+          <tbody id="profitLossLineRows">
+            <tr><td colspan="4" class="empty">No lines yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="panel-section" id="weeklyPanel">
       <div class="week-dash">
         <div class="week-mode" role="group" aria-label="Report period">
@@ -2024,6 +2086,7 @@
       const clientFullTab = document.getElementById('clientFullTab');
       const invoicesTab = document.getElementById('invoicesTab');
       const bankTab = document.getElementById('bankTab');
+      const profitLossTab = document.getElementById('profitLossTab');
       const weeklyTab = document.getElementById('weeklyTab');
       const agreementsTab = document.getElementById('agreementsTab');
       const documentsTab = document.getElementById('documentsTab');
@@ -2033,7 +2096,9 @@
       const propertiesPanel = document.getElementById('propertiesPanel');
       const invoicesPanel = document.getElementById('invoicesPanel');
       const bankPanel = document.getElementById('bankPanel');
+      const profitLossPanel = document.getElementById('profitLossPanel');
       const weeklyPanel = document.getElementById('weeklyPanel');
+      let profitLossData = null;
       const agreementsPanel = document.getElementById('agreementsPanel');
       const documentsPanel = document.getElementById('documentsPanel');
       const propertySearch = document.getElementById('propertySearch');
@@ -2341,6 +2406,7 @@
         const isProperties = name === 'properties';
         const isInvoices = name === 'invoices';
         const isBank = name === 'bank';
+        const isProfitLoss = name === 'profitloss';
         const isWeekly = name === 'weekly';
         const isAgreements = name === 'agreements';
         const isDocuments = name === 'documents';
@@ -2349,6 +2415,7 @@
         propertiesPanel.classList.toggle('active', isProperties);
         invoicesPanel.classList.toggle('active', isInvoices);
         bankPanel.classList.toggle('active', isBank);
+        profitLossPanel.classList.toggle('active', isProfitLoss);
         weeklyPanel.classList.toggle('active', isWeekly);
         agreementsPanel.classList.toggle('active', isAgreements);
         documentsPanel.classList.toggle('active', isDocuments);
@@ -2357,10 +2424,11 @@
         propertiesTab.classList.toggle('active', isProperties);
         invoicesTab.classList.toggle('active', isInvoices);
         bankTab.classList.toggle('active', isBank);
+        profitLossTab.classList.toggle('active', isProfitLoss);
         weeklyTab.classList.toggle('active', isWeekly);
         agreementsTab.classList.toggle('active', isAgreements);
         documentsTab.classList.toggle('active', isDocuments);
-        [clientsTab, clientFullTab, propertiesTab, invoicesTab, bankTab, weeklyTab, agreementsTab, documentsTab].forEach((tab) => {
+        [clientsTab, clientFullTab, propertiesTab, invoicesTab, bankTab, profitLossTab, weeklyTab, agreementsTab, documentsTab].forEach((tab) => {
           const selected = tab.classList.contains('active');
           tab.setAttribute('aria-selected', selected ? 'true' : 'false');
           if (selected && tab.parentElement.scrollWidth > tab.parentElement.clientWidth) {
@@ -2384,6 +2452,9 @@
         if (isWeekly) {
           weekCursor = normalizeDashCursor(easternLocalDate());
           loadWeeklyDashboard().catch((err) => setStatus(err.message, true));
+        }
+        if (isProfitLoss) {
+          loadProfitLoss().catch((err) => setStatus(err.message, true));
         }
         if (isAgreements && eliteCleanerAgreementsUi) {
           eliteCleanerAgreementsUi.load().catch((err) => setStatus(err.message, true));
@@ -5058,6 +5129,141 @@
         setStatus(`Marked paid: ${numbers}`);
       }
 
+      function formatPlMoney(amount) {
+        const n = Number(amount);
+        const value = Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+        const abs = Math.abs(value).toFixed(2);
+        return (value < 0 ? '-$' : '$') + abs;
+      }
+
+      function classLabel(cls) {
+        if (cls === 'income') return 'Income';
+        if (cls === 'wages') return 'Wages';
+        if (cls === 'credit_card') return 'Credit Card';
+        if (cls === 'tax') return 'Tax';
+        if (cls === 'insurance') return 'Insurance';
+        if (cls === 'car') return 'Car payment';
+        return 'Expenses';
+      }
+
+      function renderProfitLoss() {
+        const monthRows = document.getElementById('profitLossMonthRows');
+        const lineRows = document.getElementById('profitLossLineRows');
+        const data = profitLossData || { months: [], totals: {}, transactions: [] };
+        const months = data.months || [];
+        if (!months.length) {
+          monthRows.innerHTML = '<tr><td colspan="9" class="empty">No months yet.</td></tr>';
+        } else {
+          const totals = data.totals || {};
+          monthRows.innerHTML = months.map((row) => `
+            <tr>
+              <td>${escapeHtml(row.label || row.month)}</td>
+              <td class="pl-money">${formatPlMoney(row.income)}</td>
+              <td class="pl-money">${formatPlMoney(row.expenses)}</td>
+              <td class="pl-money">${formatPlMoney(row.wages)}</td>
+              <td class="pl-money">${formatPlMoney(row.creditCard)}</td>
+              <td class="pl-money">${formatPlMoney(row.tax)}</td>
+              <td class="pl-money">${formatPlMoney(row.insurance)}</td>
+              <td class="pl-money">${formatPlMoney(row.car)}</td>
+              <td class="pl-money">${formatPlMoney(row.profit)}</td>
+            </tr>`).join('') + `
+            <tr>
+              <td><strong>Total</strong></td>
+              <td class="pl-money"><strong>${formatPlMoney(totals.income)}</strong></td>
+              <td class="pl-money"><strong>${formatPlMoney(totals.expenses)}</strong></td>
+              <td class="pl-money"><strong>${formatPlMoney(totals.wages)}</strong></td>
+              <td class="pl-money"><strong>${formatPlMoney(totals.creditCard)}</strong></td>
+              <td class="pl-money"><strong>${formatPlMoney(totals.tax)}</strong></td>
+              <td class="pl-money"><strong>${formatPlMoney(totals.insurance)}</strong></td>
+              <td class="pl-money"><strong>${formatPlMoney(totals.car)}</strong></td>
+              <td class="pl-money"><strong>${formatPlMoney(totals.profit)}</strong></td>
+            </tr>`;
+        }
+        const lines = data.transactions || [];
+        if (!lines.length) {
+          lineRows.innerHTML = '<tr><td colspan="4" class="empty">No lines yet.</td></tr>';
+          return;
+        }
+        lineRows.innerHTML = lines.map((row) => `
+          <tr>
+            <td>${escapeHtml(row.displayDate || row.date)}</td>
+            <td class="pl-desc">${escapeHtml(row.description)}</td>
+            <td class="pl-money">${formatPlMoney(row.amount)}</td>
+            <td>
+              <select data-pl-class="${escapeHtml(row.id)}" aria-label="Class for ${escapeHtml(row.description)}">
+                <option value="income"${row.class === 'income' ? ' selected' : ''}>Income</option>
+                <option value="expense"${row.class === 'expense' ? ' selected' : ''}>Expenses</option>
+                <option value="wages"${row.class === 'wages' ? ' selected' : ''}>Wages</option>
+                <option value="credit_card"${row.class === 'credit_card' ? ' selected' : ''}>Credit Card</option>
+                <option value="tax"${row.class === 'tax' ? ' selected' : ''}>Tax</option>
+                <option value="insurance"${row.class === 'insurance' ? ' selected' : ''}>Insurance</option>
+                <option value="car"${row.class === 'car' ? ' selected' : ''}>Car payment</option>
+              </select>
+            </td>
+          </tr>`).join('');
+      }
+
+      async function loadProfitLoss() {
+        const res = await apiFetch('/api/elite-invoices/profit-loss');
+        if (res.status === 401) {
+          sessionStorage.removeItem(AUTH_KEY);
+          showLogin('Session expired. Enter password again.');
+          return;
+        }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not load profit and loss.');
+        profitLossData = data;
+        renderProfitLoss();
+      }
+
+      async function uploadProfitLossStatement() {
+        const input = document.getElementById('profitLossFile');
+        const file = input && input.files && input.files[0];
+        if (!file) {
+          setStatus('Choose a CSV or PDF bank statement.', true);
+          return;
+        }
+        const body = new FormData();
+        body.append('statement', file);
+        const uploadBtn = document.getElementById('profitLossUploadBtn');
+        if (uploadBtn) uploadBtn.disabled = true;
+        setStatus('Reading bank statement...');
+        try {
+          const res = await apiFetch('/api/elite-invoices/profit-loss/statements', { method: 'POST', body });
+          if (res.status === 401) {
+            sessionStorage.removeItem(AUTH_KEY);
+            showLogin('Session expired. Enter password again.');
+            return;
+          }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || 'Could not read that statement.');
+          profitLossData = data;
+          renderProfitLoss();
+          if (input) input.value = '';
+          setStatus('');
+        } finally {
+          if (uploadBtn) uploadBtn.disabled = false;
+        }
+      }
+
+      async function changeProfitLossClass(id, nextClass) {
+        const res = await apiFetch('/api/elite-invoices/profit-loss/transactions/' + encodeURIComponent(id), {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ class: nextClass })
+        });
+        if (res.status === 401) {
+          sessionStorage.removeItem(AUTH_KEY);
+          showLogin('Session expired. Enter password again.');
+          return;
+        }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not update that line.');
+        profitLossData = data;
+        renderProfitLoss();
+        setStatus('');
+      }
+
       clientsTab.addEventListener('click', () => showPanel('clients'));
       clientFullTab.addEventListener('click', () => showPanel('clientfull'));
       propertiesTab.addEventListener('click', () => showPanel('properties'));
@@ -5109,6 +5315,16 @@
       }
       invoicesTab.addEventListener('click', () => showPanel('invoices'));
       bankTab.addEventListener('click', () => showPanel('bank'));
+      profitLossTab.addEventListener('click', () => showPanel('profitloss'));
+      document.getElementById('profitLossUploadBtn').addEventListener('click', () => {
+        uploadProfitLossStatement().catch((err) => setStatus(err.message, true));
+      });
+      document.getElementById('profitLossLineRows').addEventListener('change', (event) => {
+        const select = event.target.closest('select[data-pl-class]');
+        if (!select) return;
+        changeProfitLossClass(select.getAttribute('data-pl-class'), select.value)
+          .catch((err) => setStatus(err.message, true));
+      });
       weeklyTab.addEventListener('click', () => showPanel('weekly'));
       agreementsTab.addEventListener('click', () => showPanel('agreements'));
       documentsTab.addEventListener('click', () => showPanel('documents'));

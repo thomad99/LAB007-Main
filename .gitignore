@@ -78,6 +78,8 @@ tomopi-data/images/
 /data/elite-invoices/pdfs/
 /data/elite-invoices/contracts-data/
 /data/elite-invoices/cleaner-agreements/
+/data/elite-invoices/profit-loss.json
+/data/elite-invoices/bank-statements/
 
 # Elite Task Manager — staff links and schedules (created by the server)
 /data/elite-tasks/

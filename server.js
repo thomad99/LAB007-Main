@@ -66,6 +66,11 @@ const {
   depositNameMatches,
   moneyCents: bankMoneyCents
 } = require('./lib/elite-bank-match');
+const {
+  presentLedger: presentEliteProfitLoss,
+  addStatement: addEliteProfitLossStatement,
+  reclassifyTransaction: reclassifyEliteProfitLoss
+} = require('./lib/elite-profit-loss');
 const { createContractEsign } = require('./lib/contractEsign');
 registerCursorAiTelegramHandlers(registerTelegramInboundHandler);
 registerCronTelegramHandlers(registerTelegramInboundHandler);
@@ -8098,6 +8103,60 @@ app.post('/api/elite-invoices/bank-statements/:id/apply', (req, res) => {
   } catch (err) {
     console.error('[EliteInvoices] bank statement apply error:', err);
     return res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
+const eliteProfitLossUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 15 * 1024 * 1024, files: 1 }
+});
+
+app.get('/api/elite-invoices/profit-loss', (req, res) => {
+  try {
+    return res.json(presentEliteProfitLoss(eliteInvoicesDataDir));
+  } catch (err) {
+    console.error('[EliteInvoices] profit loss read error:', err);
+    return res.status(500).json({ error: err.message || 'Could not load profit and loss.' });
+  }
+});
+
+app.post('/api/elite-invoices/profit-loss/statements', (req, res) => {
+  eliteProfitLossUpload.single('statement')(req, res, async (err) => {
+    if (err) {
+      const message = err.code === 'LIMIT_FILE_SIZE'
+        ? 'Bank statement must be under 15MB.'
+        : (err.message || 'Could not upload the bank statement.');
+      return res.status(400).json({ error: message });
+    }
+    try {
+      const file = req.file;
+      if (!file || !file.buffer || !file.buffer.length) {
+        return res.status(400).json({ error: 'Choose a CSV or PDF bank statement.' });
+      }
+      const result = await addEliteProfitLossStatement(eliteInvoicesDataDir, {
+        fileName: file.originalname,
+        buffer: file.buffer,
+        mimeType: file.mimetype
+      });
+      return res.json(result);
+    } catch (uploadErr) {
+      console.error('[EliteInvoices] profit loss upload error:', uploadErr);
+      return res.status(uploadErr.status || 500).json({ error: uploadErr.message || 'Could not read that statement.' });
+    }
+  });
+});
+
+app.patch('/api/elite-invoices/profit-loss/transactions/:id', (req, res) => {
+  try {
+    const result = reclassifyEliteProfitLoss(
+      eliteInvoicesDataDir,
+      req.params.id,
+      req.body?.class
+    );
+    return res.json(result);
+  } catch (err) {
+    console.error('[EliteInvoices] profit loss reclassify error:', err);
+    return res.status(err.status || 500).json({ error: err.message || 'Could not update that line.' });
   }
 });
 
