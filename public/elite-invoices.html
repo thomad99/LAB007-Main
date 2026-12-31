@@ -409,10 +409,16 @@
       border-color: var(--gold);
     }
     #propertiesTable {
-      table-layout: auto;
-      min-width: 2460px;
+      table-layout: fixed;
+      width: max-content;
+      min-width: 0;
     }
-    #propertiesTable .cleaning-date { min-width: 148px; }
+    #propertiesTable th,
+    #propertiesTable td {
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    #propertiesTable .cleaning-date { min-width: 0; }
     #propertiesTable td[data-label="Create"] .btn,
     #propertiesTable td[data-label="View"] .btn-secondary {
       height: 34px;
@@ -427,6 +433,8 @@
     #propertiesTable input,
     #propertiesTable textarea {
       width: 100%;
+      min-width: 0;
+      max-width: 100%;
       min-height: 38px;
       padding: 6px 8px;
       margin: 0;
@@ -464,8 +472,8 @@
       min-height: 38px;
       padding: 8px 0 0;
       color: var(--text);
-      white-space: pre-wrap;
-      word-break: break-word;
+      white-space: pre;
+      word-break: normal;
     }
     #propertiesTable .property-ro.is-empty { color: rgba(255, 255, 255, .4); }
     #propertiesTable td[data-label="Created"] .property-ro,
@@ -477,7 +485,17 @@
     @media (max-width: 700px) {
       #propertiesTable {
         min-width: 0;
+        width: 100%;
         table-layout: auto;
+      }
+      #propertiesTable th,
+      #propertiesTable td {
+        overflow: visible;
+        white-space: normal;
+      }
+      #propertiesTable .property-ro {
+        white-space: pre-wrap;
+        word-break: break-word;
       }
       #propertiesTable thead,
       #propertiesTable thead tr,
@@ -2455,6 +2473,7 @@
         }
         if (!visible.length) {
           propertyRowsEl.innerHTML = `<tr><td colspan="18" class="empty">${propertySearchQuery.trim() ? 'No properties match your search.' : 'No properties yet.'}</td></tr>`;
+          fitPropertyColumns();
           return;
         }
         const existingCleaningDates = new Map(
@@ -2499,6 +2518,86 @@
             <td data-label="View"><button type="button" class="btn-secondary btn-small" data-action="view-property">View</button></td>
           </tr>`;
         }).join('');
+        fitPropertyColumns();
+      }
+
+      function propertyMeasureFont(el) {
+        const style = window.getComputedStyle(el);
+        return `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      }
+
+      function propertyTextWidth(text, font) {
+        if (!fitPropertyColumns.canvas) fitPropertyColumns.canvas = document.createElement('canvas');
+        const ctx = fitPropertyColumns.canvas.getContext('2d');
+        ctx.font = font;
+        return ctx.measureText(String(text || '')).width;
+      }
+
+      function propertyLongestLineWidth(text, font) {
+        return String(text || '—')
+          .split('\n')
+          .reduce((max, line) => Math.max(max, propertyTextWidth(line || '—', font)), 0);
+      }
+
+      function propertyRenderedTextWidth(el) {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getBoundingClientRect().width;
+      }
+
+      function propertyInputValueWidth(input) {
+        const style = window.getComputedStyle(input);
+        const font = propertyMeasureFont(input);
+        const raw = input.type === 'date'
+          ? (input.value ? input.value.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$2/$3/$1') : 'mm/dd/yyyy')
+          : (input.value || '');
+        const pad = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0)
+          + (parseFloat(style.borderLeftWidth) || 0) + (parseFloat(style.borderRightWidth) || 0);
+        const control = input.type === 'date' ? 22 : (input.type === 'number' ? 16 : 0);
+        return propertyTextWidth(raw, font) + pad + control;
+      }
+
+      function propertyCellValueWidth(cell) {
+        const input = cell.querySelector('input');
+        if (input) return propertyInputValueWidth(input);
+        const button = cell.querySelector('button');
+        if (button) return button.getBoundingClientRect().width;
+        const textEl = cell.querySelector('.property-name, .property-ro') || cell;
+        const lines = String(textEl.textContent || '—').split('\n');
+        if (lines.length === 1) return propertyRenderedTextWidth(textEl);
+        return propertyLongestLineWidth(textEl.textContent, propertyMeasureFont(textEl));
+      }
+
+      function fitPropertyColumns() {
+        const table = document.getElementById('propertiesTable');
+        if (!table || !propertyRowsEl) return;
+        const heads = Array.from(table.querySelectorAll('thead th'));
+        const rows = Array.from(propertyRowsEl.querySelectorAll('tr[data-id]'));
+        const mobile = window.matchMedia('(max-width: 700px)').matches;
+        let total = 0;
+        table.style.width = '';
+        heads.forEach((th, index) => {
+          th.style.width = '';
+          rows.forEach((row) => {
+            if (row.children[index]) row.children[index].style.width = '';
+          });
+          if (mobile) return;
+          const headerWidth = propertyRenderedTextWidth(th);
+          let valueWidth = 0;
+          rows.forEach((row) => {
+            const cell = row.children[index];
+            if (cell) valueWidth = Math.max(valueWidth, propertyCellValueWidth(cell));
+          });
+          const pad = (parseFloat(window.getComputedStyle(th).paddingLeft) || 0)
+            + (parseFloat(window.getComputedStyle(th).paddingRight) || 0);
+          const width = Math.ceil(Math.max(headerWidth, valueWidth) + pad);
+          th.style.width = `${width}px`;
+          rows.forEach((row) => {
+            if (row.children[index]) row.children[index].style.width = `${width}px`;
+          });
+          total += width;
+        });
+        if (!mobile) table.style.width = `${total}px`;
       }
 
       function propertyBillingAmount(value) {
@@ -4822,6 +4921,7 @@
       }
       if (propertyRowsEl) {
         propertyRowsEl.addEventListener('input', (event) => {
+          if (event.target.matches('input[data-field]')) fitPropertyColumns();
           if (event.target.matches('input[data-field]:not([data-field="serviceDate"])')) schedulePropertyAutosave(event.target);
         });
         propertyRowsEl.addEventListener('change', (event) => {
@@ -4986,6 +5086,7 @@
         if (weeklyPanel.classList.contains('active') && lastDashBars.length) {
           drawWeekChart(lastDashBars);
         }
+        if (propertiesPanel.classList.contains('active')) fitPropertyColumns();
       });
       document.getElementById('addLineItemBtn').addEventListener('click', () => {
         const items = readLineItemEditor();
