@@ -7087,6 +7087,15 @@ async function createEliteInvoiceForClient(clientId, inlineClient) {
     throw err;
   }
 
+  const created = await persistEliteInvoice(merged, inlineClient);
+  created.merged.nextSequence = Math.min(9999, created.sequence + 1);
+  clients[index] = created.merged;
+  writeEliteInvoiceClients(clients);
+
+  return created;
+}
+
+async function persistEliteInvoice(merged, inlineClient) {
   const sequence = Math.max(0, Math.min(9999, merged.nextSequence || 0));
   const invoiceNumber = formatInvoiceNumber(merged.invoicePrefix, sequence);
   const lineItems = normalizeLineItems(
@@ -7130,11 +7139,88 @@ async function createEliteInvoiceForClient(clientId, inlineClient) {
   history.unshift(record);
   writeEliteInvoiceHistory(history);
 
-  merged.nextSequence = Math.min(9999, sequence + 1);
-  clients[index] = merged;
-  writeEliteInvoiceClients(clients);
+  return { pdfBuffer, record, merged, invoiceNumber, sequence };
+}
 
-  return { pdfBuffer, record, merged, invoiceNumber };
+function lastScheduledCleanDate(jobs, propertyId) {
+  let latest = '';
+  (jobs || []).forEach((job) => {
+    if (!job || job.personal || job.propertyId !== propertyId) return;
+    const date = String(job.date || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    if (!latest || date > latest) latest = date;
+  });
+  return latest;
+}
+
+function latestInvoiceIdFor(clientId) {
+  const match = readEliteInvoiceHistory().find((row) => row.clientId === clientId);
+  return match ? match.id : '';
+}
+
+function propertyInvoiceClient(property, overrides) {
+  const body = overrides && typeof overrides === 'object' ? overrides : {};
+  const displayName = String(property.propertyName || property.name || '').trim();
+  const address = String(property.address || '');
+  const billToName = Object.prototype.hasOwnProperty.call(body, 'billToName')
+    ? String(body.billToName || '').trim()
+    : String(property.billToName || '').trim();
+  const email = Object.prototype.hasOwnProperty.call(body, 'email')
+    ? String(body.email || '').trim().toLowerCase()
+    : String(property.email || '').trim().toLowerCase();
+  const invoicePrefix = Object.prototype.hasOwnProperty.call(body, 'invoiceCode')
+    ? body.invoiceCode
+    : property.invoiceCode;
+  const nextSequence = Object.prototype.hasOwnProperty.call(body, 'nextInv')
+    ? body.nextInv
+    : property.nextInv;
+  const amountRaw = Object.prototype.hasOwnProperty.call(body, 'billingTotal')
+    ? body.billingTotal
+    : property.billingTotal;
+  return normalizeClient({
+    id: property.id,
+    displayName,
+    billToName,
+    billToLines: address.split('\n').map((line) => line.trim()).filter(Boolean),
+    email,
+    depositName: Object.prototype.hasOwnProperty.call(body, 'depositName')
+      ? String(body.depositName || '').trim()
+      : String(property.depositName || '').trim(),
+    defaultAmount: amountRaw,
+    invoicePrefix,
+    nextSequence
+  });
+}
+
+async function createEliteInvoiceForProperty(propertyId, overrides) {
+  const customers = await eliteTasksStore.listCustomers();
+  const property = customers.find((item) => item.id === propertyId && !item.personal);
+  if (!property) {
+    const err = new Error('Property not found.');
+    err.status = 404;
+    throw err;
+  }
+  const merged = propertyInvoiceClient(property, overrides);
+  const validationError = validateEliteInvoiceClients([merged]);
+  if (validationError) {
+    const err = new Error(validationError);
+    err.status = 400;
+    throw err;
+  }
+  const created = await persistEliteInvoice(merged, {
+    serviceDate: overrides && overrides.serviceDate
+  });
+  const propertyAfter = await eliteTasksStore.updateCustomerManagement(propertyId, {
+    billToName: merged.billToName,
+    email: merged.email,
+    depositName: merged.depositName,
+    invoiceCode: merged.invoicePrefix,
+    nextInv: Math.min(9999, created.sequence + 1),
+    billingTotal: Number(merged.defaultAmount || 0).toFixed(2)
+  });
+  created.merged.nextSequence = propertyAfter.nextInv;
+  created.property = propertyAfter;
+  return created;
 }
 
 async function sendEliteInvoiceEmail(client, invoiceNumber, amount, pdfBuffer) {
@@ -7472,14 +7558,40 @@ app.get('/api/elite-invoices/properties', async (req, res) => {
   try {
     const list = await eliteTasksStore.listCustomers();
     const owners = await eliteTasksStore.listOwners();
+    const jobs = await eliteTasksStore.listJobs();
     const properties = list
-      .map((item) => presentManagementProperty(item, owners))
+      .map((item) => {
+        const property = presentManagementProperty(item, owners);
+        if (!property) return null;
+        property.lastCleanDate = lastScheduledCleanDate(jobs, property.id);
+        property.lastInvoiceId = latestInvoiceIdFor(property.id);
+        return property;
+      })
       .filter(Boolean)
       .sort((a, b) => String(a.propertyName || a.name).localeCompare(String(b.propertyName || b.name), undefined, { numeric: true, sensitivity: 'base' }));
     res.json({ ok: true, properties });
   } catch (err) {
     console.error('[EliteInvoices] GET properties error:', err);
     res.status(500).json({ error: err.message || 'Could not load properties.' });
+  }
+});
+
+app.post('/api/elite-invoices/properties/:id/invoice', async (req, res) => {
+  try {
+    const { pdfBuffer, record, merged, invoiceNumber } = await createEliteInvoiceForProperty(
+      req.params.id,
+      req.body && typeof req.body === 'object' ? req.body : {}
+    );
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${invoiceNumber}.pdf"`);
+    res.setHeader('X-Invoice-Number', invoiceNumber);
+    res.setHeader('X-Invoice-Id', record.id);
+    res.setHeader('X-Next-Sequence', String(merged.nextSequence));
+    return res.send(pdfBuffer);
+  } catch (err) {
+    const status = err && err.status ? err.status : 500;
+    if (status >= 500) console.error('[EliteInvoices] property invoice error:', err);
+    res.status(status).json({ error: err.message || 'Invoice creation failed' });
   }
 });
 
