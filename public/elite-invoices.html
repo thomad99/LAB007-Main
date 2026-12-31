@@ -2490,8 +2490,9 @@
         );
         propertyRowsEl.innerHTML = visible.map((property) => {
           const name = property.propertyName || property.name || 'Property';
-          const keptCleaning = existingCleaningDates.get(property.id);
-          const cleaningDate = keptCleaning || property.cleaningDate || propertyCleaningDateValue(property);
+          const cleaningDate = existingCleaningDates.has(property.id)
+            ? (existingCleaningDates.get(property.id) || '')
+            : (property.cleaningDate || propertyCleaningDateValue(property));
           const keptAmount = existingBillingTotals.get(property.id);
           const amount = keptAmount !== undefined && keptAmount !== ''
             ? keptAmount
@@ -2608,7 +2609,7 @@
       function propertyCleaningDateValue(property) {
         const last = String(property && property.lastCleanDate || '');
         if (/^\d{4}-\d{2}-\d{2}$/.test(last)) return last;
-        return todayInputDate();
+        return '';
       }
 
       async function loadManagementProperties() {

@@ -7142,10 +7142,11 @@ async function persistEliteInvoice(merged, inlineClient) {
   return { pdfBuffer, record, merged, invoiceNumber, sequence };
 }
 
-function lastScheduledCleanDate(jobs, propertyId) {
+function lastCompletedCleanDate(jobs, propertyId) {
   let latest = '';
   (jobs || []).forEach((job) => {
     if (!job || job.personal || job.propertyId !== propertyId) return;
+    if (job.status !== 'completed') return;
     const date = String(job.date || '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
     if (!latest || date > latest) latest = date;
@@ -7563,7 +7564,7 @@ app.get('/api/elite-invoices/properties', async (req, res) => {
       .map((item) => {
         const property = presentManagementProperty(item, owners);
         if (!property) return null;
-        property.lastCleanDate = lastScheduledCleanDate(jobs, property.id);
+        property.lastCleanDate = lastCompletedCleanDate(jobs, property.id);
         property.lastInvoiceId = latestInvoiceIdFor(property.id);
         return property;
       })
