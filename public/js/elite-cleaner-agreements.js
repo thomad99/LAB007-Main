@@ -183,6 +183,8 @@
             <h2>Cleaner signing link</h2>
             <p class="em-muted">Creates a copy of the signed agreement and a private link for the cleaner.</p>
           </div>
+          <label class="em-label" for="ca-cleaner-name">Cleaner name</label>
+          <input type="text" id="ca-cleaner-name" class="em-input" maxlength="120" placeholder="Cleaner full name" autocomplete="name">
           <div class="em-inline-actions">
             <button type="button" class="btn" id="ca-create-link"${company.signed ? '' : ' disabled'}>Create signing link</button>
           </div>
@@ -210,7 +212,7 @@
       return `
         <div class="em-contract-row" data-id="${escapeHtml(row.id)}">
           <div class="em-contract-main">
-            <div class="em-contract-title">${escapeHtml(row.cleanerSignerName || 'Cleaner agreement')}</div>
+            <div class="em-contract-title">${escapeHtml(row.cleanerName || 'Cleaner agreement')}</div>
             <div class="em-small">${who}${row.companyName ? ` · Company: ${escapeHtml(row.companyName)}` : ''}</div>
             <div class="em-small ca-link">${escapeHtml(link)}</div>
           </div>
@@ -220,6 +222,7 @@
             ${signed ? '' : '<button type="button" class="btn-secondary btn-small" data-ca-copy>Copy link</button>'}
             ${signed ? '' : '<button type="button" class="btn-secondary btn-small" data-ca-send>Send link</button>'}
             ${signed ? '<button type="button" class="btn-secondary btn-small" data-ca-signed>Signed copy</button>' : ''}
+            <button type="button" class="btn-danger btn-small" data-ca-delete>Delete</button>
           </div>
         </div>
       `;
@@ -265,8 +268,16 @@
         }
       });
       document.getElementById('ca-create-link')?.addEventListener('click', async () => {
+        const cleanerName = String(document.getElementById('ca-cleaner-name')?.value || '').trim();
+        if (!cleanerName) {
+          setStatus('Cleaner name is required.', true);
+          return;
+        }
         try {
-          const data = await api('/api/elite-invoices/cleaner-agreements', { method: 'POST', body: '{}' });
+          const data = await api('/api/elite-invoices/cleaner-agreements', {
+            method: 'POST',
+            body: JSON.stringify({ cleanerName })
+          });
           const link = `${location.origin}${data.agreement.signPath}`;
           let copied = false;
           try {
@@ -298,6 +309,17 @@
             setStatus('Cleaner signing link copied.');
           } catch (_) {
             setStatus(link);
+          }
+        });
+        rowEl.querySelector('[data-ca-delete]')?.addEventListener('click', async () => {
+          const name = row.cleanerName || 'this cleaner';
+          if (!window.confirm(`Delete the signing copy for ${name}? The signing link will stop working.`)) return;
+          try {
+            await api(`/api/elite-invoices/cleaner-agreements/${encodeURIComponent(id)}`, { method: 'DELETE' });
+            setStatus(`Deleted the signing copy for ${name}.`);
+            await load();
+          } catch (err) {
+            setStatus(err.message, true);
           }
         });
         rowEl.querySelector('[data-ca-send]')?.addEventListener('click', async () => {

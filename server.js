@@ -7849,7 +7849,7 @@ app.post('/api/elite-invoices/cleaner-agreements/company-sign', (req, res) => {
 
 app.post('/api/elite-invoices/cleaner-agreements', (req, res) => {
   try {
-    const agreement = eliteCleanerAgreements.createSigningLink();
+    const agreement = eliteCleanerAgreements.createSigningLink(req.body || {});
     res.status(201).json({ agreement });
   } catch (error) {
     sendCleanerAgreementError(res, error);
@@ -7879,6 +7879,14 @@ app.get('/api/elite-invoices/cleaner-agreements/:id/signed-document', (req, res)
     return res.sendFile(path.resolve(row.signedPdfPath));
   } catch (error) {
     return sendCleanerAgreementError(res, error);
+  }
+});
+
+app.delete('/api/elite-invoices/cleaner-agreements/:id', (req, res) => {
+  try {
+    res.json(eliteCleanerAgreements.deleteAgreement(req.params.id));
+  } catch (error) {
+    sendCleanerAgreementError(res, error);
   }
 });
 

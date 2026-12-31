@@ -33,7 +33,7 @@ const agreements = createCleanerAgreements({
   signPagePath: '/Elite-Management/sign'
 });
 
-assert.throws(() => agreements.createSigningLink(), /company must sign/);
+assert.throws(() => agreements.createSigningLink({ cleanerName: 'Alex Rivera' }), /company must sign/);
 
 const company = agreements.saveCompanySignature({
   signer: 'Petra',
@@ -44,9 +44,13 @@ const company = agreements.saveCompanySignature({
 assert.strictEqual(company.signed, true);
 assert.strictEqual(company.fullName, 'Petra Stepankova');
 
-const created = agreements.createSigningLink();
+assert.throws(() => agreements.createSigningLink({}), /Cleaner name is required/);
+
+const created = agreements.createSigningLink({ cleanerName: 'Alex Rivera' });
 assert.strictEqual(created.status, 'awaiting_cleaner');
+assert.strictEqual(created.cleanerName, 'Alex Rivera');
 assert.ok(created.signPath.includes('/Elite-Management/sign/'));
+assert.match(agreements.signView(agreements.findById(created.id)).title, /Alex Rivera/);
 
 const stored = agreements.findById(created.id);
 const companyText = pdfText(stored.companyPdfPath);
@@ -78,4 +82,19 @@ assert.throws(
 );
 
 assert.strictEqual(agreements.list()[0].status, 'signed');
+assert.strictEqual(agreements.list()[0].cleanerName, 'Alex Rivera');
+
+const extra = agreements.createSigningLink({ cleanerName: 'Sam Lee' });
+const extraRow = agreements.findById(extra.id);
+assert.ok(fs.existsSync(extraRow.companyPdfPath));
+agreements.deleteAgreement(extra.id);
+assert.strictEqual(agreements.findById(extra.id), null);
+assert.strictEqual(agreements.findByToken(extraRow.token), null);
+assert.strictEqual(fs.existsSync(extraRow.companyPdfPath), false);
+assert.throws(() => agreements.deleteAgreement(extra.id), /not found/);
+
+agreements.deleteAgreement(created.id);
+assert.strictEqual(agreements.findByToken(token), null);
+assert.strictEqual(fs.existsSync(signedRow.signedPdfPath), false);
+
 console.log('cleaner agreement tests passed');
