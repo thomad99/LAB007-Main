@@ -7792,6 +7792,18 @@ const eliteCleanerAgreements = createCleanerAgreements({
   getEmailTransporter: () => emailTransporter,
   getFromEmail: () =>
     process.env.ELITE_INVOICES_FROM || process.env.SMTP_FROM || process.env.SMTP_USER || 'noreply@lab007.ai',
+  readFallbackSignature: () => {
+    try {
+      const sigPath = path.join(eliteContractsDataDir, 'agent-signature.json');
+      if (!fs.existsSync(sigPath)) return null;
+      const data = JSON.parse(fs.readFileSync(sigPath, 'utf8'));
+      const profile = data?.profiles?.['Elite Cleaning (Owner)'] || data?.profiles?.['LAB007 Owners'] || null;
+      if (!profile?.signatureDataUrl) return null;
+      return profile;
+    } catch {
+      return null;
+    }
+  },
   publicBaseUrl: (req) => {
     const proto = String(req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
     const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
@@ -7806,7 +7818,30 @@ function sendCleanerAgreementError(res, error) {
 
 app.get('/api/elite-invoices/cleaner-agreements', (req, res) => {
   try {
-    res.json({ agreements: eliteCleanerAgreements.list() });
+    res.json({
+      agreements: eliteCleanerAgreements.list(),
+      company: eliteCleanerAgreements.companyView(eliteCleanerAgreements.readCompanySignature())
+    });
+  } catch (error) {
+    sendCleanerAgreementError(res, error);
+  }
+});
+
+app.get('/api/elite-invoices/cleaner-agreements/master', (req, res) => {
+  try {
+    const filePath = eliteCleanerAgreements.masterPdfPath();
+    res.type('application/pdf');
+    res.setHeader('Content-Disposition', 'inline; filename="Elite_Cleaning_Cleaner_Agreement.pdf"');
+    return res.sendFile(path.resolve(filePath));
+  } catch (error) {
+    return sendCleanerAgreementError(res, error);
+  }
+});
+
+app.post('/api/elite-invoices/cleaner-agreements/company-sign', (req, res) => {
+  try {
+    const company = eliteCleanerAgreements.saveCompanySignature(req.body || {});
+    res.json({ company });
   } catch (error) {
     sendCleanerAgreementError(res, error);
   }
@@ -7814,7 +7849,7 @@ app.get('/api/elite-invoices/cleaner-agreements', (req, res) => {
 
 app.post('/api/elite-invoices/cleaner-agreements', (req, res) => {
   try {
-    const agreement = eliteCleanerAgreements.prepare(req.body || {});
+    const agreement = eliteCleanerAgreements.createSigningLink();
     res.status(201).json({ agreement });
   } catch (error) {
     sendCleanerAgreementError(res, error);
@@ -7847,15 +7882,6 @@ app.get('/api/elite-invoices/cleaner-agreements/:id/signed-document', (req, res)
   }
 });
 
-app.post('/api/elite-invoices/cleaner-agreements/:id/company-sign', (req, res) => {
-  try {
-    const agreement = eliteCleanerAgreements.companySign(req.params.id, req.body || {});
-    res.json({ agreement });
-  } catch (error) {
-    sendCleanerAgreementError(res, error);
-  }
-});
-
 app.post('/api/elite-invoices/cleaner-agreements/:id/send', async (req, res) => {
   try {
     const result = await eliteCleanerAgreements.sendLink(req.params.id, req.body?.email, req);
@@ -7869,9 +7895,6 @@ app.get('/api/elite-invoices/cleaner-agreements/sign/:token', (req, res) => {
   try {
     const row = eliteCleanerAgreements.findByToken(req.params.token);
     if (!row) return res.status(404).json({ error: 'Agreement not found' });
-    if (!row.companySignedAt) {
-      return res.status(409).json({ error: 'The company has not signed this agreement yet.' });
-    }
     return res.json({ contract: eliteCleanerAgreements.signView(row) });
   } catch (error) {
     return sendCleanerAgreementError(res, error);
@@ -7882,9 +7905,6 @@ app.get('/api/elite-invoices/cleaner-agreements/sign/:token/document', (req, res
   try {
     const row = eliteCleanerAgreements.findByToken(req.params.token);
     if (!row) return res.status(404).json({ error: 'Agreement not found' });
-    if (!row.companySignedAt) {
-      return res.status(409).json({ error: 'The company has not signed this agreement yet.' });
-    }
     const filePath = eliteCleanerAgreements.currentPdf(row);
     if (!filePath) return res.status(404).json({ error: 'Document file not found' });
     res.type('application/pdf');

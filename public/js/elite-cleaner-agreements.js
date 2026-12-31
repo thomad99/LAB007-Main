@@ -1,5 +1,6 @@
 /**
- * Elite Management — Cleaner Agreements tab
+ * Elite Management — Cleaner Agreements tab.
+ * One static agreement PDF: company signs, then a cleaner signing link is created.
  */
 (function (global) {
   function initEliteCleanerAgreements(deps) {
@@ -10,7 +11,7 @@
     const root = document.getElementById('agreementsPanel');
     if (!root) return { load() {} };
 
-    const state = { agreements: [], signingId: '' };
+    const state = { agreements: [], company: { signed: false } };
 
     function fmtDate(value) {
       const s = String(value || '').trim();
@@ -25,12 +26,6 @@
         month: 'numeric',
         day: 'numeric'
       }).format(d);
-    }
-
-    function statusLabel(status) {
-      if (status === 'signed') return 'Signed';
-      if (status === 'awaiting_cleaner') return 'Waiting for cleaner';
-      return 'Needs company signature';
     }
 
     async function api(path, options) {
@@ -114,7 +109,21 @@
       return {
         clear() { fillWhite(); ink = false; },
         hasInk() { return ink; },
-        toDataUrl() { return canvas.toDataURL('image/jpeg', 0.92); }
+        toDataUrl() { return canvas.toDataURL('image/jpeg', 0.92); },
+        drawImageUrl(url) {
+          return new Promise((resolve) => {
+            if (!url) return resolve(false);
+            const img = new Image();
+            img.onload = () => {
+              fillWhite();
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              ink = true;
+              resolve(true);
+            };
+            img.onerror = () => resolve(false);
+            img.src = url;
+          });
+        }
       };
     }
 
@@ -128,148 +137,146 @@
     }
 
     function render() {
+      const company = state.company || { signed: false };
       const list = state.agreements;
-      const signing = list.find((row) => row.id === state.signingId) || null;
       root.innerHTML = `
-        <div class="em-contract-work" id="ca-prepare">
+        <div class="em-contract-work">
           <div class="em-work-head">
-            <h2>Prepare a cleaner agreement</h2>
-            <p class="em-muted">Uses the current Elite Cleaning Cleaner Agreement. Enter the cleaner and start date, then David or Petra signs for the company before the cleaner link is available.</p>
+            <h2>Cleaner agreement</h2>
+            <p class="em-muted">Open the Elite Cleaning Cleaner Agreement, have the company sign it, then create a signing link for the cleaner. Signed copies stay here.</p>
           </div>
-          <label class="em-label" for="ca-cleaner-name">Cleaner</label>
-          <input type="text" id="ca-cleaner-name" class="em-input" maxlength="120" placeholder="Cleaner full name" autocomplete="name">
-          <label class="em-label" for="ca-start-date">Start date</label>
-          <input type="date" id="ca-start-date" class="em-input">
-          <label class="em-label" for="ca-cleaner-email">Cleaner email (optional, for sending the link)</label>
-          <input type="email" id="ca-cleaner-email" class="em-input" maxlength="160" placeholder="cleaner@example.com" autocomplete="email">
           <div class="em-inline-actions">
-            <button type="button" class="btn" id="ca-prepare-btn">Prepare agreement</button>
+            <button type="button" class="btn" id="ca-open-pdf">Open agreement PDF</button>
           </div>
         </div>
 
-        <div class="em-contract-browser" id="ca-company-sign" ${signing ? '' : 'hidden'}>
-          ${signing ? companySignHtml(signing) : ''}
+        <div class="em-contract-browser">
+          <div class="em-work-head">
+            <h2>Company signature</h2>
+            <p class="em-muted">${company.signed
+              ? `Signed by ${escapeHtml(company.fullName || 'the company')}${company.date ? ` on ${escapeHtml(fmtDate(company.date))}` : ''}.`
+              : 'David or Petra signs for the company before a cleaner link can be created.'}</p>
+          </div>
+          <label class="em-label" for="ca-company-signer">Who is signing for the company?</label>
+          <select id="ca-company-signer" class="em-select">
+            <option value="David"${company.signer === 'Petra' ? '' : ' selected'}>David</option>
+            <option value="Petra"${company.signer === 'Petra' ? ' selected' : ''}>Petra</option>
+          </select>
+          <label class="em-label" for="ca-company-name">Printed name</label>
+          <input type="text" id="ca-company-name" class="em-input" maxlength="120" value="${escapeHtml(company.fullName || 'David')}">
+          <label class="em-label" for="ca-company-date">Date</label>
+          <input type="date" id="ca-company-date" class="em-input" value="${escapeHtml(company.date || todayEastern())}">
+          <label class="em-label">Signature</label>
+          <div class="em-sig-frame">
+            <div class="em-sig-frame-inner">
+              <canvas id="ca-company-canvas" width="520" height="140" class="em-agent-sig-canvas"></canvas>
+            </div>
+          </div>
+          <div class="em-inline-actions">
+            <button type="button" class="btn-secondary" id="ca-company-clear">Clear</button>
+            <button type="button" class="btn" id="ca-company-save">Sign company side</button>
+          </div>
+        </div>
+
+        <div class="em-contract-browser">
+          <div class="em-work-head">
+            <h2>Cleaner signing link</h2>
+            <p class="em-muted">Creates a copy of the signed agreement and a private link for the cleaner.</p>
+          </div>
+          <div class="em-inline-actions">
+            <button type="button" class="btn" id="ca-create-link"${company.signed ? '' : ' disabled'}>Create signing link</button>
+          </div>
         </div>
 
         <div class="em-contract-browser">
           <div class="em-browser-head">
-            <h3>Prepared agreements</h3>
+            <h3>Signing copies</h3>
             <span class="em-pill">${list.length} total</span>
           </div>
           <div class="em-contract-list" id="ca-list">
-            ${list.length ? list.map(rowHtml).join('') : '<p class="em-muted">No cleaner agreements prepared yet.</p>'}
+            ${list.length ? list.map(rowHtml).join('') : '<p class="em-muted">No cleaner signing links yet.</p>'}
           </div>
         </div>
       `;
       bind();
-      if (signing) bindCompanyPad();
-    }
-
-    function companySignHtml(row) {
-      return `
-        <div class="em-work-head">
-          <h2>Company signature</h2>
-          <p class="em-muted">${escapeHtml(row.cleanerName)} · start ${escapeHtml(fmtDate(row.startDate))}</p>
-        </div>
-        <label class="em-label" for="ca-company-signer">Who is signing for the company?</label>
-        <select id="ca-company-signer" class="em-select">
-          <option value="David">David</option>
-          <option value="Petra">Petra</option>
-        </select>
-        <label class="em-label" for="ca-company-name">Printed name</label>
-        <input type="text" id="ca-company-name" class="em-input" maxlength="120" value="David">
-        <label class="em-label" for="ca-company-date">Date</label>
-        <input type="date" id="ca-company-date" class="em-input" value="${todayEastern()}">
-        <label class="em-label">Signature</label>
-        <div class="em-sig-frame">
-          <div class="em-sig-frame-inner">
-            <canvas id="ca-company-canvas" width="520" height="140" class="em-agent-sig-canvas"></canvas>
-          </div>
-        </div>
-        <div class="em-inline-actions">
-          <button type="button" class="btn-secondary" id="ca-company-clear">Clear</button>
-          <button type="button" class="btn" id="ca-company-save">Sign company side</button>
-          <button type="button" class="btn-secondary" id="ca-company-cancel">Cancel</button>
-        </div>
-      `;
     }
 
     function rowHtml(row) {
-      const badgeClass = row.status === 'signed' ? 'em-st-done' : 'em-st-pending';
-      const link = row.signPath ? `${location.origin}${row.signPath}` : '';
+      const signed = row.status === 'signed';
+      const link = `${location.origin}${row.signPath}`;
+      const who = signed
+        ? `Signed by ${escapeHtml(row.cleanerSignerName || 'cleaner')}`
+        : 'Waiting for the cleaner to sign';
       return `
         <div class="em-contract-row" data-id="${escapeHtml(row.id)}">
           <div class="em-contract-main">
-            <div class="em-contract-title">${escapeHtml(row.cleanerName)}</div>
-            <div class="em-small">Start ${escapeHtml(fmtDate(row.startDate))}${row.companyName ? ` · Company: ${escapeHtml(row.companyName)}` : ''}${row.cleanerSignerName ? ` · Cleaner: ${escapeHtml(row.cleanerSignerName)}` : ''}</div>
-            ${link ? `<div class="em-small ca-link">${escapeHtml(link)}</div>` : '<div class="em-small">Cleaner link appears after the company signs.</div>'}
+            <div class="em-contract-title">${escapeHtml(row.cleanerSignerName || 'Cleaner agreement')}</div>
+            <div class="em-small">${who}${row.companyName ? ` · Company: ${escapeHtml(row.companyName)}` : ''}</div>
+            <div class="em-small ca-link">${escapeHtml(link)}</div>
           </div>
           <div class="em-contract-actions">
-            <span class="em-status-badge ${badgeClass}">${escapeHtml(statusLabel(row.status))}</span>
+            <span class="em-status-badge ${signed ? 'em-st-done' : 'em-st-pending'}">${signed ? 'Signed' : 'Awaiting signature'}</span>
             <button type="button" class="btn-secondary btn-small" data-ca-view>View</button>
-            ${row.status === 'awaiting_company' ? '<button type="button" class="btn btn-small" data-ca-sign>Company sign</button>' : ''}
-            ${row.status !== 'awaiting_company' ? '<button type="button" class="btn-secondary btn-small" data-ca-copy>Copy link</button>' : ''}
-            ${row.status === 'awaiting_cleaner' ? '<button type="button" class="btn-secondary btn-small" data-ca-send>Send link</button>' : ''}
-            ${row.status === 'signed' ? '<button type="button" class="btn-secondary btn-small" data-ca-signed>Signed copy</button>' : ''}
+            ${signed ? '' : '<button type="button" class="btn-secondary btn-small" data-ca-copy>Copy link</button>'}
+            ${signed ? '' : '<button type="button" class="btn-secondary btn-small" data-ca-send>Send link</button>'}
+            ${signed ? '<button type="button" class="btn-secondary btn-small" data-ca-signed>Signed copy</button>' : ''}
           </div>
         </div>
       `;
     }
 
-    let companyPad = null;
-    function bindCompanyPad() {
+    function bind() {
       const canvas = document.getElementById('ca-company-canvas');
-      if (!canvas) return;
-      companyPad = bindSigPad(canvas);
+      const pad = canvas ? bindSigPad(canvas) : null;
+      if (pad && state.company?.signatureDataUrl) pad.drawImageUrl(state.company.signatureDataUrl);
+
       const signerEl = document.getElementById('ca-company-signer');
       const nameEl = document.getElementById('ca-company-name');
       signerEl?.addEventListener('change', () => {
         if (!nameEl) return;
-        nameEl.value = signerEl.value === 'Petra' ? 'Petra Stepankova' : 'David';
+        if (signerEl.value === 'Petra' && (!nameEl.value || nameEl.value === 'David')) nameEl.value = 'Petra Stepankova';
+        if (signerEl.value === 'David' && (!nameEl.value || nameEl.value === 'Petra Stepankova')) nameEl.value = 'David';
       });
-      document.getElementById('ca-company-clear')?.addEventListener('click', () => companyPad.clear());
-      document.getElementById('ca-company-cancel')?.addEventListener('click', () => {
-        state.signingId = '';
-        render();
+
+      document.getElementById('ca-open-pdf')?.addEventListener('click', () => {
+        openAuthedFile('/api/elite-invoices/cleaner-agreements/master').catch((err) => setStatus(err.message, true));
       });
+      document.getElementById('ca-company-clear')?.addEventListener('click', () => pad?.clear());
       document.getElementById('ca-company-save')?.addEventListener('click', async () => {
-        if (!companyPad?.hasInk()) {
+        if (!pad?.hasInk()) {
           setStatus('Draw the company signature first.', true);
           return;
         }
         try {
-          await api(`/api/elite-invoices/cleaner-agreements/${encodeURIComponent(state.signingId)}/company-sign`, {
+          const data = await api('/api/elite-invoices/cleaner-agreements/company-sign', {
             method: 'POST',
             body: JSON.stringify({
               signer: signerEl.value,
               fullName: nameEl.value,
               date: document.getElementById('ca-company-date').value,
-              signatureDataUrl: companyPad.toDataUrl()
+              signatureDataUrl: pad.toDataUrl()
             })
           });
-          state.signingId = '';
-          setStatus('Company signature saved. The cleaner signing link is ready.');
-          await load();
+          state.company = data.company;
+          setStatus('Company signature saved. You can create a cleaner signing link.');
+          render();
         } catch (err) {
           setStatus(err.message, true);
         }
       });
-    }
-
-    function bind() {
-      document.getElementById('ca-prepare-btn')?.addEventListener('click', async () => {
-        const cleanerName = document.getElementById('ca-cleaner-name').value;
-        const startDate = document.getElementById('ca-start-date').value;
-        const cleanerEmail = document.getElementById('ca-cleaner-email').value;
+      document.getElementById('ca-create-link')?.addEventListener('click', async () => {
         try {
-          const data = await api('/api/elite-invoices/cleaner-agreements', {
-            method: 'POST',
-            body: JSON.stringify({ cleanerName, startDate, cleanerEmail })
-          });
-          state.signingId = data.agreement.id;
-          setStatus('Agreement prepared. Sign the company side next.');
+          const data = await api('/api/elite-invoices/cleaner-agreements', { method: 'POST', body: '{}' });
+          const link = `${location.origin}${data.agreement.signPath}`;
+          let copied = false;
+          try {
+            if (navigator.clipboard?.writeText) {
+              await navigator.clipboard.writeText(link);
+              copied = true;
+            }
+          } catch (_) {}
+          setStatus(copied ? 'Signing link created and copied.' : 'Signing link created. Use Copy link.');
           await load();
-          document.getElementById('ca-company-sign')?.scrollIntoView({ block: 'start' });
         } catch (err) {
           setStatus(err.message, true);
         }
@@ -284,11 +291,6 @@
         rowEl.querySelector('[data-ca-signed]')?.addEventListener('click', () => {
           openAuthedFile(row.signedDocumentPath).catch((err) => setStatus(err.message, true));
         });
-        rowEl.querySelector('[data-ca-sign]')?.addEventListener('click', () => {
-          state.signingId = id;
-          render();
-          document.getElementById('ca-company-sign')?.scrollIntoView({ block: 'start' });
-        });
         rowEl.querySelector('[data-ca-copy]')?.addEventListener('click', async () => {
           const link = `${location.origin}${row.signPath}`;
           try {
@@ -299,7 +301,7 @@
           }
         });
         rowEl.querySelector('[data-ca-send]')?.addEventListener('click', async () => {
-          const email = row.cleanerEmail || window.prompt('Cleaner email for the signing link:', '') || '';
+          const email = window.prompt('Cleaner email for the signing link:', '') || '';
           try {
             const data = await api(`/api/elite-invoices/cleaner-agreements/${encodeURIComponent(id)}/send`, {
               method: 'POST',
@@ -316,6 +318,7 @@
     async function load() {
       const data = await api('/api/elite-invoices/cleaner-agreements');
       state.agreements = data.agreements || [];
+      state.company = data.company || { signed: false };
       render();
     }
 

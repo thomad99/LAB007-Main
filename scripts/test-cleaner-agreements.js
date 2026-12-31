@@ -12,7 +12,6 @@ const templatePdf = path.join(root, 'data', 'marketing-manager', 'Elite_Cleaning
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cleaner-agreements-'));
 
 function signatureDataUrl() {
-  // 1x1 PNG
   const png = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
     'base64'
@@ -34,58 +33,31 @@ const agreements = createCleanerAgreements({
   signPagePath: '/Elite-Management/sign'
 });
 
-assert.throws(() => agreements.prepare({ cleanerName: '', startDate: '2026-04-01' }), /Cleaner name/);
-assert.throws(() => agreements.prepare({ cleanerName: 'Alex Rivera', startDate: 'April 1' }), /Start date/);
+assert.throws(() => agreements.createSigningLink(), /company must sign/);
 
-const prepared = agreements.prepare({
-  cleanerName: 'Alex Rivera',
-  startDate: '2026-04-06',
-  cleanerEmail: 'alex@example.com'
-});
-assert.strictEqual(prepared.status, 'awaiting_company');
-assert.strictEqual(prepared.signPath, '');
-assert.strictEqual(prepared.cleanerName, 'Alex Rivera');
-
-const stored = agreements.findById(prepared.id);
-const preparedText = pdfText(stored.preparedPdfPath);
-assert.match(preparedText, /Alex Rivera/);
-assert.match(preparedText, /4\/6\/2026/);
-assert.match(preparedText, /probation period/);
-assert.doesNotMatch(preparedText, /Petra Stepankova/);
-assert.doesNotMatch(preparedText, /Agent Signature:/);
-
-assert.throws(
-  () => agreements.cleanerSign(stored.token, {
-    fullName: 'Alex Rivera',
-    date: '2026-04-06',
-    signatureDataUrl: signatureDataUrl()
-  }),
-  /company has not signed/
-);
-
-const company = agreements.companySign(prepared.id, {
+const company = agreements.saveCompanySignature({
   signer: 'Petra',
   fullName: 'Petra Stepankova',
   date: '2026-03-30',
   signatureDataUrl: signatureDataUrl()
 });
-assert.strictEqual(company.status, 'awaiting_cleaner');
-assert.ok(company.signPath.includes(stored.token));
-const companyText = pdfText(agreements.findById(prepared.id).companyPdfPath);
-assert.match(companyText, /Petra Stepankova/);
-assert.match(companyText, /Agent Signature:/);
+assert.strictEqual(company.signed, true);
+assert.strictEqual(company.fullName, 'Petra Stepankova');
 
-assert.throws(
-  () => agreements.companySign(prepared.id, {
-    signer: 'David',
-    fullName: 'David',
-    date: '2026-03-30',
-    signatureDataUrl: signatureDataUrl()
-  }),
-  /already signed/
-);
+const created = agreements.createSigningLink();
+assert.strictEqual(created.status, 'awaiting_cleaner');
+assert.ok(created.signPath.includes('/Elite-Management/sign/'));
 
-const signedRow = agreements.cleanerSign(stored.token, {
+const stored = agreements.findById(created.id);
+const companyText = pdfText(stored.companyPdfPath);
+assert.match(companyText, /probation period/);
+assert.match(companyText, /Name: Petra Stepankova/);
+assert.doesNotMatch(companyText, /Electronic execution record/);
+assert.doesNotMatch(companyText, /Date \(document issued\): 2026-10-21/);
+assert.strictEqual((companyText.match(/Agent Signature:/g) || []).length, 1);
+
+const token = stored.token;
+const signedRow = agreements.cleanerSign(token, {
   fullName: 'Alex Rivera',
   date: '2026-04-06',
   signatureDataUrl: signatureDataUrl()
@@ -93,11 +65,11 @@ const signedRow = agreements.cleanerSign(stored.token, {
 assert.ok(signedRow.signedPdfPath && fs.existsSync(signedRow.signedPdfPath));
 const signedText = pdfText(signedRow.signedPdfPath);
 assert.match(signedText, /Printed Name: Alex Rivera/);
-assert.match(signedText, /Employee Acceptance and Signature/);
 assert.match(signedText, /Name: Petra Stepankova/);
+assert.doesNotMatch(signedText, /Electronic execution record/);
 
 assert.throws(
-  () => agreements.cleanerSign(stored.token, {
+  () => agreements.cleanerSign(token, {
     fullName: 'Alex Rivera',
     date: '2026-04-06',
     signatureDataUrl: signatureDataUrl()
@@ -105,8 +77,5 @@ assert.throws(
   /already signed/
 );
 
-const listed = agreements.list();
-assert.strictEqual(listed[0].status, 'signed');
-assert.ok(listed[0].signedDocumentPath);
-
+assert.strictEqual(agreements.list()[0].status, 'signed');
 console.log('cleaner agreement tests passed');

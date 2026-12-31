@@ -31,21 +31,9 @@ def main():
     page = doc.new_page(width=ref.width, height=ref.height)
     margin_x = 50
     y = 72
-    page.insert_text(
-        fitz.Point(margin_x, y),
-        "Employee Acceptance and Signature",
-        fontsize=12,
-        fontname="helv",
-        color=(0, 0, 0),
-    )
+    page.insert_text(fitz.Point(margin_x, y), "Employee Acceptance and Signature", fontsize=12, fontname="helv", color=(0, 0, 0))
     y += 24
-    page.insert_text(
-        fitz.Point(margin_x, y),
-        "Employee Signature:",
-        fontsize=10,
-        fontname="helv",
-        color=(0, 0, 0),
-    )
+    page.insert_text(fitz.Point(margin_x, y), "Employee Signature:", fontsize=10, fontname="helv", color=(0, 0, 0))
     y += 16
 
     sig_pix = fitz.Pixmap(args.signature)
@@ -54,25 +42,12 @@ def main():
     if sw <= 0 or sh <= 0:
         raise RuntimeError("Invalid signature image dimensions")
     max_w = min(220, ref.width - 2 * margin_x)
-    ratio = sh / sw
-    h = max(40, min(90, max_w * ratio))
+    h = max(40, min(90, max_w * (sh / sw)))
     page.insert_image(fitz.Rect(margin_x, y, margin_x + max_w, y + h), filename=args.signature, keep_proportion=True)
     y += h + 16
-    page.insert_text(
-        fitz.Point(margin_x, y),
-        f"Printed Name: {args.name}",
-        fontsize=10,
-        fontname="helv",
-        color=(0, 0, 0),
-    )
+    page.insert_text(fitz.Point(margin_x, y), f"Printed Name: {args.name}", fontsize=10, fontname="helv", color=(0, 0, 0))
     y += 18
-    page.insert_text(
-        fitz.Point(margin_x, y),
-        f"Date: {args.date}",
-        fontsize=10,
-        fontname="helv",
-        color=(0, 0, 0),
-    )
+    page.insert_text(fitz.Point(margin_x, y), f"Date: {args.date}", fontsize=10, fontname="helv", color=(0, 0, 0))
 
     if os.path.exists(args.output):
         os.remove(args.output)
