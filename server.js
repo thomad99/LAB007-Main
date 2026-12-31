@@ -7973,6 +7973,21 @@ app.get('/api/elite-invoices/insurance/document', (req, res) => {
   }
 });
 
+const eliteBondPdfPath = path.join(__dirname, 'data', 'elite-invoices', 'documents', 'ColonialBond.pdf');
+
+app.get('/api/elite-invoices/documents/bond', (req, res) => {
+  try {
+    if (!fs.existsSync(eliteBondPdfPath)) {
+      return res.status(404).json({ error: 'Bond document not found.' });
+    }
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'attachment; filename="ColonialBond.pdf"');
+    return res.sendFile(path.resolve(eliteBondPdfPath));
+  } catch (error) {
+    return res.status(500).json({ error: error.message || 'Could not download the bond document.' });
+  }
+});
+
 // SRQ Cleaning - Sarasota cleaning services
 app.get('/SRQCleaning', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'SRQCleaning', 'index.html'));
