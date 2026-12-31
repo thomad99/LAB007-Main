@@ -1473,6 +1473,7 @@
       <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="bankPanel" id="bankTab">Bank Deposits</button>
       <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="weeklyPanel" id="weeklyTab">Billing Totals</button>
       <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="agreementsPanel" id="agreementsTab">Cleaner Agreements</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" aria-controls="insurancePanel" id="insuranceTab">Insurance</button>
     </nav>
 
     <div class="status" id="status" role="status" aria-live="polite"></div>
@@ -1697,6 +1698,18 @@
     </section>
 
     <section class="panel-section" id="agreementsPanel"></section>
+
+    <section class="panel-section" id="insurancePanel">
+      <div class="em-contract-work">
+        <div class="em-work-head">
+          <h2>Insurance</h2>
+          <p class="em-muted">Certificate of liability insurance for My Smart Life LLC, doing business as Elite Cleaning Services.</p>
+        </div>
+        <div class="em-inline-actions">
+          <button type="button" class="btn" id="insuranceDownloadBtn">Download</button>
+        </div>
+      </div>
+    </section>
   </div>
   </div>
 
@@ -1780,12 +1793,14 @@
       const bankTab = document.getElementById('bankTab');
       const weeklyTab = document.getElementById('weeklyTab');
       const agreementsTab = document.getElementById('agreementsTab');
+      const insuranceTab = document.getElementById('insuranceTab');
       const clientsPanel = document.getElementById('clientsPanel');
       const clientFullPanel = document.getElementById('clientFullPanel');
       const invoicesPanel = document.getElementById('invoicesPanel');
       const bankPanel = document.getElementById('bankPanel');
       const weeklyPanel = document.getElementById('weeklyPanel');
       const agreementsPanel = document.getElementById('agreementsPanel');
+      const insurancePanel = document.getElementById('insurancePanel');
       const filterClient = document.getElementById('filterClient');
       const filterPaid = document.getElementById('filterPaid');
       const filterSearch = document.getElementById('filterSearch');
@@ -2049,19 +2064,22 @@
         const isBank = name === 'bank';
         const isWeekly = name === 'weekly';
         const isAgreements = name === 'agreements';
+        const isInsurance = name === 'insurance';
         clientsPanel.classList.toggle('active', isClients);
         clientFullPanel.classList.toggle('active', isClientFull);
         invoicesPanel.classList.toggle('active', isInvoices);
         bankPanel.classList.toggle('active', isBank);
         weeklyPanel.classList.toggle('active', isWeekly);
         agreementsPanel.classList.toggle('active', isAgreements);
+        insurancePanel.classList.toggle('active', isInsurance);
         clientsTab.classList.toggle('active', isClients);
         clientFullTab.classList.toggle('active', isClientFull);
         invoicesTab.classList.toggle('active', isInvoices);
         bankTab.classList.toggle('active', isBank);
         weeklyTab.classList.toggle('active', isWeekly);
         agreementsTab.classList.toggle('active', isAgreements);
-        [clientsTab, clientFullTab, invoicesTab, bankTab, weeklyTab, agreementsTab].forEach((tab) => {
+        insuranceTab.classList.toggle('active', isInsurance);
+        [clientsTab, clientFullTab, invoicesTab, bankTab, weeklyTab, agreementsTab, insuranceTab].forEach((tab) => {
           const selected = tab.classList.contains('active');
           tab.setAttribute('aria-selected', selected ? 'true' : 'false');
           if (selected && tab.parentElement.scrollWidth > tab.parentElement.clientWidth) {
@@ -4153,6 +4171,30 @@
       bankTab.addEventListener('click', () => showPanel('bank'));
       weeklyTab.addEventListener('click', () => showPanel('weekly'));
       agreementsTab.addEventListener('click', () => showPanel('agreements'));
+      insuranceTab.addEventListener('click', () => showPanel('insurance'));
+      document.getElementById('insuranceDownloadBtn').addEventListener('click', async () => {
+        try {
+          const res = await apiFetch('/api/elite-invoices/insurance/document');
+          if (res.status === 401) {
+            sessionStorage.removeItem(AUTH_KEY);
+            showLogin('Session expired. Enter password again.');
+            return;
+          }
+          if (!res.ok) throw new Error('Could not download the insurance document.');
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = 'Elite_Cleaning_Certificate_of_Liability_Insurance.pdf';
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+          setStatus('Insurance document downloaded.');
+        } catch (err) {
+          setStatus(err.message, true);
+        }
+      });
       addClientBtn.addEventListener('click', addClient);
       rowsEl.addEventListener('input', (event) => {
         if (event.target.matches('[data-field="defaultAmount"]')) scheduleAmountAutosave(event.target);

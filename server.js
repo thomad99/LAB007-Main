@@ -7949,6 +7949,30 @@ app.post('/api/elite-invoices/cleaner-agreements/sign/:token', (req, res) => {
 
 console.log('[EliteManagement] cleaner agreements ready');
 
+const eliteInsurancePdfPath = path.join(
+  __dirname,
+  'data',
+  'elite-invoices',
+  'insurance',
+  'Elite_Cleaning_Certificate_of_Liability_Insurance.pdf'
+);
+
+app.get('/api/elite-invoices/insurance/document', (req, res) => {
+  try {
+    if (!fs.existsSync(eliteInsurancePdfPath)) {
+      return res.status(404).json({ error: 'Insurance document not found.' });
+    }
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="Elite_Cleaning_Certificate_of_Liability_Insurance.pdf"'
+    );
+    return res.sendFile(path.resolve(eliteInsurancePdfPath));
+  } catch (error) {
+    return res.status(500).json({ error: error.message || 'Could not download the insurance document.' });
+  }
+});
+
 // SRQ Cleaning - Sarasota cleaning services
 app.get('/SRQCleaning', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'SRQCleaning', 'index.html'));
