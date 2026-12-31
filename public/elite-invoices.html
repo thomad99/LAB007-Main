@@ -369,6 +369,7 @@
       color: rgba(255, 255, 255, .6);
     }
     .section-actions { display: flex; gap: 8px; }
+    #clientDatabaseActions { justify-content: flex-end; margin: 0 0 8px; }
     #invoiceClientsTable {
       table-layout: fixed;
       min-width: 1100px;
@@ -1531,6 +1532,11 @@
         <datalist id="clientFullSearchList"></datalist>
         <p class="client-search-meta" id="clientFullSearchMeta"></p>
       </div>
+      <div class="section-actions" id="clientDatabaseActions">
+        <button type="button" class="btn-secondary" id="exportClientDatabaseBtn">Export</button>
+        <button type="button" class="btn-secondary" id="importClientDatabaseBtn">Import</button>
+        <input type="file" id="importClientDatabaseFile" accept="application/json,.json" class="hidden">
+      </div>
       <div class="section-head">
         <div>
           <h2>Invoice Clients</h2>
@@ -1561,11 +1567,6 @@
       <div class="section-head">
         <div>
           <h2>Full Client List</h2>
-        </div>
-        <div class="section-actions">
-          <button type="button" class="btn-secondary" id="exportClientDatabaseBtn">Export</button>
-          <button type="button" class="btn-secondary" id="importClientDatabaseBtn">Import</button>
-          <input type="file" id="importClientDatabaseFile" accept="application/json,.json" class="hidden">
         </div>
       </div>
       <div class="table-wrap">
@@ -2716,7 +2717,7 @@
         }
       }
 
-      function isClientDatabaseExport(parsed) {
+      function isClientFullExport(parsed) {
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false;
         if (!Array.isArray(parsed.columns) || !Array.isArray(parsed.rows)) return false;
         const columns = parsed.columns.map((col) => String(col || '').trim()).filter(Boolean);
@@ -2724,6 +2725,13 @@
         const keys = columns.map((col) => col.toLowerCase());
         if (!keys.includes('name') && !keys.includes('client id')) return false;
         return parsed.rows.every((row) => row && typeof row === 'object' && !Array.isArray(row));
+      }
+
+      function isClientDatabaseExport(parsed) {
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false;
+        if (!Array.isArray(parsed.invoiceClients) || !parsed.invoiceClients.length) return false;
+        if (!parsed.invoiceClients.every((row) => row && typeof row === 'object' && !Array.isArray(row))) return false;
+        return isClientFullExport(parsed.clientFull);
       }
 
       async function importClientDatabaseFromFile(file) {
@@ -2755,7 +2763,19 @@
           }
           const data = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(data.error || 'File is not a valid client database export.');
-          applyClientFullPayload(data);
+          if (Array.isArray(data.invoiceClients)) {
+            clients = data.invoiceClients;
+            invoiceClientsDirty = false;
+            renderInvoiceClientRows();
+            renderClientRows();
+          } else {
+            await loadClients();
+            renderInvoiceClientRows();
+          }
+          applyClientFullPayload({
+            ...(data.clientFull || {}),
+            photoCounts: data.photoCounts
+          });
           setStatus('Client Database imported.');
           window.setTimeout(() => setStatus(''), 1800);
         } catch (err) {
