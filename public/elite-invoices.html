@@ -1894,7 +1894,7 @@
       <div class="filters">
         <div>
           <label for="profitLossFile">Bank statement</label>
-          <input class="bank-file" type="file" id="profitLossFile" accept=".csv,.pdf,text/csv,application/pdf">
+          <input class="bank-file" type="file" id="profitLossFile" accept=".csv,.pdf,text/csv,application/pdf" multiple>
         </div>
         <div>
           <button type="button" class="btn" id="profitLossUploadBtn">Upload</button>
@@ -5218,29 +5218,35 @@
 
       async function uploadProfitLossStatement() {
         const input = document.getElementById('profitLossFile');
-        const file = input && input.files && input.files[0];
-        if (!file) {
+        const files = input && input.files ? Array.from(input.files) : [];
+        if (!files.length) {
           setStatus('Choose a CSV or PDF bank statement.', true);
           return;
         }
-        const body = new FormData();
-        body.append('statement', file);
         const uploadBtn = document.getElementById('profitLossUploadBtn');
         if (uploadBtn) uploadBtn.disabled = true;
-        setStatus('Reading bank statement...');
+        setStatus(files.length === 1 ? 'Reading bank statement...' : 'Reading bank statements...');
+        const failures = [];
         try {
-          const res = await apiFetch('/api/elite-invoices/profit-loss/statements', { method: 'POST', body });
-          if (res.status === 401) {
-            sessionStorage.removeItem(AUTH_KEY);
-            showLogin('Session expired. Enter password again.');
-            return;
+          for (const file of files) {
+            const body = new FormData();
+            body.append('statement', file);
+            const res = await apiFetch('/api/elite-invoices/profit-loss/statements', { method: 'POST', body });
+            if (res.status === 401) {
+              sessionStorage.removeItem(AUTH_KEY);
+              showLogin('Session expired. Enter password again.');
+              return;
+            }
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              failures.push((file.name || 'Statement') + ': ' + (data.error || 'Could not read that statement.'));
+              continue;
+            }
+            profitLossData = data;
+            renderProfitLoss();
           }
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(data.error || 'Could not read that statement.');
-          profitLossData = data;
-          renderProfitLoss();
           if (input) input.value = '';
-          setStatus('');
+          setStatus(failures.length ? failures.join(' ') : '', failures.length > 0);
         } finally {
           if (uploadBtn) uploadBtn.disabled = false;
         }
