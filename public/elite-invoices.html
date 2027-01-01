@@ -1009,18 +1009,9 @@
     .bank-kpi strong { font-size: 1.25rem; }
     .bank-file { color: var(--text); font-size: .9rem; }
     #profitLossPanel .pl-money { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    #profitLossPanel select {
-      min-width: 140px;
-      background: #0d0d0d;
-      color: var(--text);
-      border: 1px solid rgba(215, 173, 75, .25);
-      border-radius: 6px;
-      padding: 6px 8px;
-    }
     #profitLossMonths { margin-bottom: 18px; }
-    #profitLossLines td.pl-desc { white-space: normal; }
     @media (max-width: 700px) {
-      #profitLossMonths table, #profitLossLines table { min-width: 980px; }
+      #profitLossMonths table { min-width: 980px; }
     }
     .bank-actions {
       display: flex;
@@ -1917,21 +1908,6 @@
           </thead>
           <tbody id="profitLossMonthRows">
             <tr><td colspan="9" class="empty">No months yet.</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="table-wrap" id="profitLossLines">
-        <table>
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Description</th>
-              <th class="pl-money">Amount</th>
-              <th>Class</th>
-            </tr>
-          </thead>
-          <tbody id="profitLossLineRows">
-            <tr><td colspan="4" class="empty">No lines yet.</td></tr>
           </tbody>
         </table>
       </div>
@@ -5136,21 +5112,10 @@
         return (value < 0 ? '-$' : '$') + abs;
       }
 
-      function classLabel(cls) {
-        if (cls === 'income') return 'Income';
-        if (cls === 'wages') return 'Wages';
-        if (cls === 'credit_card') return 'Credit Card';
-        if (cls === 'tax') return 'Tax';
-        if (cls === 'insurance') return 'Insurance';
-        if (cls === 'car') return 'Car payment';
-        return 'Expenses';
-      }
-
       function renderProfitLoss() {
         const monthRows = document.getElementById('profitLossMonthRows');
-        const lineRows = document.getElementById('profitLossLineRows');
-        const data = profitLossData || { months: [], totals: {}, transactions: [] };
-        const months = data.months || [];
+        const data = profitLossData || { months: [], totals: {} };
+        const months = (data.months || []).slice().sort((a, b) => String(b.month || '').localeCompare(String(a.month || '')));
         if (!months.length) {
           monthRows.innerHTML = '<tr><td colspan="9" class="empty">No months yet.</td></tr>';
         } else {
@@ -5179,28 +5144,6 @@
               <td class="pl-money"><strong>${formatPlMoney(totals.profit)}</strong></td>
             </tr>`;
         }
-        const lines = data.transactions || [];
-        if (!lines.length) {
-          lineRows.innerHTML = '<tr><td colspan="4" class="empty">No lines yet.</td></tr>';
-          return;
-        }
-        lineRows.innerHTML = lines.map((row) => `
-          <tr>
-            <td>${escapeHtml(row.displayDate || row.date)}</td>
-            <td class="pl-desc">${escapeHtml(row.description)}</td>
-            <td class="pl-money">${formatPlMoney(row.amount)}</td>
-            <td>
-              <select data-pl-class="${escapeHtml(row.id)}" aria-label="Class for ${escapeHtml(row.description)}">
-                <option value="income"${row.class === 'income' ? ' selected' : ''}>Income</option>
-                <option value="expense"${row.class === 'expense' ? ' selected' : ''}>Expenses</option>
-                <option value="wages"${row.class === 'wages' ? ' selected' : ''}>Wages</option>
-                <option value="credit_card"${row.class === 'credit_card' ? ' selected' : ''}>Credit Card</option>
-                <option value="tax"${row.class === 'tax' ? ' selected' : ''}>Tax</option>
-                <option value="insurance"${row.class === 'insurance' ? ' selected' : ''}>Insurance</option>
-                <option value="car"${row.class === 'car' ? ' selected' : ''}>Car payment</option>
-              </select>
-            </td>
-          </tr>`).join('');
       }
 
       async function loadProfitLoss() {
@@ -5250,24 +5193,6 @@
         } finally {
           if (uploadBtn) uploadBtn.disabled = false;
         }
-      }
-
-      async function changeProfitLossClass(id, nextClass) {
-        const res = await apiFetch('/api/elite-invoices/profit-loss/transactions/' + encodeURIComponent(id), {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ class: nextClass })
-        });
-        if (res.status === 401) {
-          sessionStorage.removeItem(AUTH_KEY);
-          showLogin('Session expired. Enter password again.');
-          return;
-        }
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Could not update that line.');
-        profitLossData = data;
-        renderProfitLoss();
-        setStatus('');
       }
 
       clientsTab.addEventListener('click', () => showPanel('clients'));
@@ -5324,12 +5249,6 @@
       profitLossTab.addEventListener('click', () => showPanel('profitloss'));
       document.getElementById('profitLossUploadBtn').addEventListener('click', () => {
         uploadProfitLossStatement().catch((err) => setStatus(err.message, true));
-      });
-      document.getElementById('profitLossLineRows').addEventListener('change', (event) => {
-        const select = event.target.closest('select[data-pl-class]');
-        if (!select) return;
-        changeProfitLossClass(select.getAttribute('data-pl-class'), select.value)
-          .catch((err) => setStatus(err.message, true));
       });
       weeklyTab.addEventListener('click', () => showPanel('weekly'));
       agreementsTab.addEventListener('click', () => showPanel('agreements'));
