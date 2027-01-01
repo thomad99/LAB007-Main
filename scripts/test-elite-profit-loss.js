@@ -124,6 +124,32 @@ async function main() {
   assert.strictEqual(parsedPdf.transactions[2].suggestedClass, 'credit_card');
   assert.strictEqual(parsedPdf.transactions[1].date, '2026-01-08');
 
+  const chaseLines = [
+    'January 01, 2026 through January 30, 2026',
+    'DEPOSITS AND ADDITIONS',
+    'DATE DESCRIPTION AMOUNT',
+    '01/05 Orig CO Name:Turo Orig ID:123 Desc Date: CO Entry 100.00',
+    'Descr:Turo Sec:CCD',
+    'ELECTRONIC WITHDRAWALS',
+    '01/08 Orig CO Name:Payroll Co Orig ID:123 Desc Date:0108 CO Entry 40.00',
+    'Descr:Payroll Sec:PPD',
+    '01/13 01/13 Payment To Chase Card Ending IN 9999 25.00',
+    '01/14 Orig CO Name:TD Auto Finance Orig ID:123 Desc Date:0114 CO Entry 15.00',
+    'Descr:Loan Pymt',
+    'DAILY ENDING BALANCE',
+    'DATE AMOUNT DATE AMOUNT DATE AMOUNT',
+    '01/02 900.00 01/13 800.00 01/27 700.00',
+    '01/05 850.00 01/15 750.00'
+  ];
+  const chaseParsed = parsePdfLines(chaseLines, 'chase.pdf');
+  assert.strictEqual(chaseParsed.transactions.length, 4, chaseParsed.transactions.map((row) => row.description).join(' | '));
+  assert.strictEqual(chaseParsed.transactions[0].amount, 100);
+  assert.strictEqual(chaseParsed.transactions[1].suggestedClass, 'wages');
+  assert.strictEqual(chaseParsed.transactions[2].suggestedClass, 'credit_card');
+  assert.strictEqual(chaseParsed.transactions[2].description.includes('Payment To Chase Card'), true);
+  assert.strictEqual(chaseParsed.transactions[3].suggestedClass, 'car');
+  assert.strictEqual(chaseParsed.transactions.some((row) => !/[A-Za-z]{3}/.test(row.description)), false);
+
   const pdf = buildTextPdf(pdfLines);
   const extracted = await readBankStatementPdf(pdf);
   const fromUpload = await parseUploadedStatement({
